@@ -100,7 +100,7 @@ export const Roadmap: React.FC = () => {
         <h2 className="text-2xl font-semibold mb-2">Roadmap</h2>
         <p className="text-sm text-muted-foreground">
           This extension is an in-progress TypeScript/React rewrite of the original vanilla-JS
-          Nacho Request. This page tracks what's built, what it's built with, and what's still
+          Nacho Request. This page tracks what&apos;s built, what it&apos;s built with, and what&apos;s still
           left to port or clean up.
         </p>
       </div>

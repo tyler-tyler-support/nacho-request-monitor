@@ -319,7 +319,7 @@ export const Tools: React.FC = () => {
               </span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Fetches and lists all datasets from a domain's data.json catalog
+              Fetches and lists all datasets from a domain&apos;s data.json catalog
             </p>
           </div>
           }
