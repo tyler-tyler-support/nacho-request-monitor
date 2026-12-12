@@ -36,6 +36,20 @@ describe('GitHub Actions workflows', () => {
   });
 });
 
+describe('CI test step (#5)', () => {
+  it('runs the unit tests with coverage so the thresholds in jest.config.js are enforced', () => {
+    expect(read('ci.yml')).toMatch(/run:\s*npm run test:coverage/);
+  });
+
+  it('has coverage thresholds that are real (not zero) for every metric', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { coverageThreshold } = jest.requireActual('../../jest.config.js') as { coverageThreshold: { global: Record<string, number> } };
+    for (const metric of ['statements', 'branches', 'functions', 'lines']) {
+      expect(coverageThreshold.global[metric]).toBeGreaterThanOrEqual(60);
+    }
+  });
+});
+
 describe('release workflow (#20)', () => {
   const release = () => read('release.yml');
 

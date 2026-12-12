@@ -61,7 +61,7 @@ Then load `dist/` as an unpacked extension via `chrome://extensions/` → Develo
 
 ```bash
 npm test              # jest
-npm run test:coverage
+npm run test:coverage # jest + coverage floors from jest.config.js (ratchet only); CI runs this
 npm run type-check    # tsc --noEmit
 npm run lint          # correctness-focused ESLint (no style rules); 0 errors required, CI runs it
 npm run test:e2e      # builds dist/ and smoke-tests it in real Chrome (puppeteer-core, e2e/)

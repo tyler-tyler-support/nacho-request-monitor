@@ -1,294 +1,273 @@
 /**
- * Unit tests for background service worker
+ * Tests for the service worker. They load the real module (background.ts) against a fake `chrome`
+ * and drive the listeners it registers, so what is tested is what ships.
  */
 
-// Mock Chrome APIs
-const mockChrome = {
-  storage: {
-    sync: {
-      get: jest.fn(),
-      set: jest.fn(),
-    },
-    local: {
-      get: jest.fn(),
-      set: jest.fn(),
-    },
-    onChanged: {
-      addListener: jest.fn(),
-    },
-  },
-  action: {
-    setBadgeText: jest.fn(),
-    setBadgeBackgroundColor: jest.fn(),
-  },
-  runtime: {
-    onInstalled: {
-      addListener: jest.fn(),
-    },
-    onStartup: {
-      addListener: jest.fn(),
-    },
-    onMessage: {
-      addListener: jest.fn(),
-    },
-  },
-  alarms: {
-    create: jest.fn(),
-    onAlarm: {
-      addListener: jest.fn(),
-    },
-  },
-  tabs: {
-    get: jest.fn(),
-    query: jest.fn(),
-    onActivated: {
-      addListener: jest.fn(),
-    },
-    onUpdated: {
-      addListener: jest.fn(),
-    },
-    onRemoved: {
-      addListener: jest.fn(),
-    },
-  },
-  webRequest: {
-    onBeforeRequest: {
-      addListener: jest.fn(),
-    },
-    onBeforeSendHeaders: {
-      addListener: jest.fn(),
-    },
-    onCompleted: {
-      addListener: jest.fn(),
-    },
-  },
+type Listener = (...args: any[]) => any;
+
+let sync: Record<string, any>;
+let local: Record<string, any>;
+let tabs: Record<number, { url?: string }>;
+const registered: Record<string, Listener[]> = {};
+
+const chromeEvent = (name: string) => ({
+  addListener: jest.fn((fn: Listener) => {
+    (registered[name] ||= []).push(fn);
+  }),
+});
+
+const pick = (store: Record<string, any>, keys?: string | string[] | Record<string, any> | null) => {
+  if (keys == null) return { ...store };
+  if (typeof keys === 'string') return keys in store ? { [keys]: store[keys] } : {};
+  if (Array.isArray(keys)) return Object.fromEntries(keys.filter((k) => k in store).map((k) => [k, store[k]]));
+  return Object.fromEntries(Object.entries(keys).map(([k, d]) => [k, k in store ? store[k] : d]));
 };
 
-(global as any).chrome = mockChrome;
+let mockChrome: any;
+const buildChrome = () => {
+  mockChrome = {
+    storage: {
+      sync: {
+        get: jest.fn(async (keys?: any) => pick(sync, keys)),
+        set: jest.fn(async (items: Record<string, any>) => void Object.assign(sync, items)),
+      },
+      local: {
+        get: jest.fn(async (keys?: any) => pick(local, keys)),
+        set: jest.fn(async (items: Record<string, any>) => void Object.assign(local, items)),
+      },
+      onChanged: chromeEvent('storage.onChanged'),
+    },
+    action: { setBadgeText: jest.fn(async () => undefined), setBadgeBackgroundColor: jest.fn(async () => undefined) },
+    runtime: { onInstalled: chromeEvent('onInstalled'), onStartup: chromeEvent('onStartup'), onMessage: chromeEvent('onMessage') },
+    alarms: { create: jest.fn(), clear: jest.fn(), onAlarm: chromeEvent('onAlarm') },
+    tabs: {
+      get: jest.fn(async (id: number) => {
+        if (!(id in tabs)) throw new Error('No tab');
+        return { id, ...tabs[id] };
+      }),
+      query: jest.fn(async () => []),
+      onActivated: chromeEvent('tabs.onActivated'),
+      onUpdated: chromeEvent('tabs.onUpdated'),
+      onRemoved: chromeEvent('tabs.onRemoved'),
+    },
+    webRequest: {
+      onBeforeRequest: chromeEvent('onBeforeRequest'),
+      onBeforeSendHeaders: chromeEvent('onBeforeSendHeaders'),
+      onCompleted: chromeEvent('onCompleted'),
+    },
+  };
+  (global as any).chrome = mockChrome;
+};
 
-describe('Background Service Worker', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+const loadWorker = () => {
+  for (const k of Object.keys(registered)) delete registered[k];
+  buildChrome();
+  jest.isolateModules(() => {
+    require('../background');
+  });
+};
+// Some listeners start async work without returning it, so let pending promises settle after firing.
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const fire = async (name: string, ...args: any[]) => {
+  await Promise.all((registered[name] || []).map((fn) => fn(...args)));
+  await flush();
+};
+
+const HOST = 'demo.data.socrata.com';
+const idHeader = (value = 'req-1') => [{ name: 'X-Socrata-RequestId', value }];
+const completed = (over: Record<string, any> = {}) => ({
+  tabId: 1,
+  requestId: 'net-1',
+  url: `https://${HOST}/api/views/abcd-1234/rows.json`,
+  method: 'GET',
+  statusCode: 500,
+  responseHeaders: idHeader(),
+  ...over,
+});
+const openTab = async (id = 1, url = `https://${HOST}/page`) => {
+  tabs[id] = { url };
+  await fire('tabs.onUpdated', id, { status: 'complete' }, { id, url });
+};
+const stored = () => (local[`logs:${HOST}`] as any[]) || [];
+
+beforeEach(() => {
+  sync = {};
+  local = {};
+  tabs = {};
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  loadWorker();
+});
+afterEach(() => jest.restoreAllMocks());
+
+describe('Chrome API listeners', () => {
+  it('registers every listener the worker depends on', () => {
+    for (const name of ['onInstalled', 'onStartup', 'onMessage', 'onAlarm', 'tabs.onActivated', 'tabs.onUpdated', 'tabs.onRemoved', 'onBeforeRequest', 'onBeforeSendHeaders', 'onCompleted', 'storage.onChanged']) {
+      expect(registered[name]?.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('install and startup', () => {
+  it('writes the default settings and creates the daily purge alarm on install', async () => {
+    await fire('onInstalled');
+    expect(sync).toMatchObject({ retentionDays: 7, denylist: [], socrataCaseSettings: { enabled: false } });
+    expect(mockChrome.alarms.create).toHaveBeenCalledWith('purgeOldLogs', { periodInMinutes: 1440 });
+    expect(mockChrome.alarms.create).not.toHaveBeenCalledWith('refreshSocrataCases', expect.anything());
   });
 
-  describe('getRootDomain', () => {
-    it('should return lowercase hostname', () => {
-      // Import after mocking chrome
-      const getRootDomain = (hostname: string) => {
-        if (!hostname) return '';
-        return String(hostname).toLowerCase();
-      };
+  it('keeps settings the user already has', async () => {
+    sync = { retentionDays: 30, denylist: ['x.example.gov'], socrataCaseSettings: { enabled: false, refreshInterval: 15 } };
+    await fire('onInstalled');
+    expect(sync.retentionDays).toBe(30);
+    expect(sync.denylist).toEqual(['x.example.gov']);
+  });
 
-      expect(getRootDomain('Data.WA.Gov')).toBe('data.wa.gov');
-      expect(getRootDomain('data.cityofchicago.org')).toBe('data.cityofchicago.org');
-      expect(getRootDomain('')).toBe('');
+  it('also creates the case refresh alarm when the Socrata integration is enabled', async () => {
+    sync = { socrataCaseSettings: { enabled: true, refreshInterval: 20 } };
+    await fire('onInstalled');
+    expect(mockChrome.alarms.create).toHaveBeenCalledWith('refreshSocrataCases', { periodInMinutes: 20, delayInMinutes: 1 });
+  });
+
+  it('recreates its alarms when the browser starts', async () => {
+    sync = { socrataCaseSettings: { enabled: true, refreshInterval: 10 } };
+    await fire('onStartup');
+    expect(mockChrome.alarms.create).toHaveBeenCalledWith('purgeOldLogs', { periodInMinutes: 1440 });
+    expect(mockChrome.alarms.create).toHaveBeenCalledWith('refreshSocrataCases', { periodInMinutes: 10 });
+  });
+});
+
+describe('request capture (onCompleted)', () => {
+  it('logs a same-host response that carries X-Socrata-RequestId, classified and timed', async () => {
+    await openTab();
+    await fire('onBeforeRequest', { requestId: 'net-1', tabId: 1 });
+    await fire('onCompleted', completed());
+    expect(stored()).toHaveLength(1);
+    expect(stored()[0]).toMatchObject({
+      requestId: 'req-1', status: 500, method: 'GET', domain: HOST, apiVersion: 'v2.0', resourceType: 'data', operation: 'read', format: 'json', errorCategory: 'server',
     });
+    expect(typeof stored()[0].duration).toBe('number');
   });
 
-  describe('hasRequiredRequestId', () => {
-    const hasRequiredRequestId = (responseHeaders?: chrome.webRequest.HttpHeader[]): boolean => {
-      if (!Array.isArray(responseHeaders)) return false;
-      return responseHeaders.some(
-        (h) => h.name && h.name.toLowerCase() === 'x-socrata-requestid' && h.value && h.value.trim().length > 0
-      );
+  it('leaves the duration null when the start of the request was never seen', async () => {
+    await openTab();
+    await fire('onCompleted', completed());
+    expect(stored()[0].duration).toBeNull();
+  });
+
+  it.each([
+    ['without the X-Socrata-RequestId header', { responseHeaders: [{ name: 'Content-Type', value: 'application/json' }] }],
+    ['with an empty request id', { responseHeaders: idHeader('  ') }],
+    ['from a different host than the tab', { url: 'https://other.example.com/api/views/abcd-1234' }],
+    ['for a background request (tabId -1)', { tabId: -1 }],
+    ['for a tab the worker has not seen', { tabId: 99 }],
+  ])('does not log a response %s', async (_label, over) => {
+    await openTab();
+    await fire('onCompleted', completed(over));
+    expect(stored()).toEqual([]);
+  });
+
+  it('does not log hosts on the denylist (case-insensitive)', async () => {
+    sync.denylist = [HOST.toUpperCase()];
+    await openTab();
+    await fire('onCompleted', completed());
+    expect(stored()).toEqual([]);
+  });
+
+  it('attaches the session cookie and CSRF token seen on the request headers', async () => {
+    await openTab();
+    await fire('onBeforeSendHeaders', {
+      tabId: 1,
+      url: `https://${HOST}/api/x`,
+      requestHeaders: [{ name: 'Cookie', value: '_frontend_session=SESS; socrata-csrf-token=CSRF; other=1' }],
+    });
+    await fire('onCompleted', completed());
+    expect(stored()[0]).toMatchObject({ sessionCookie: 'SESS', csrfToken: 'CSRF' });
+  });
+
+  it('puts the newest entry first and drops entries older than the retention window', async () => {
+    sync.retentionDays = 1;
+    local[`logs:${HOST}`] = [{ ts: Date.now() - 3 * 86_400_000, requestId: 'ancient' }, { ts: Date.now() - 1000, requestId: 'recent' }];
+    await openTab();
+    await fire('onCompleted', completed({ responseHeaders: idHeader('fresh') }));
+    expect(stored().map((e) => e.requestId)).toEqual(['fresh', 'recent']);
+  });
+
+  it('stops tracking a tab once it is closed', async () => {
+    await openTab();
+    await fire('tabs.onRemoved', 1);
+    await fire('onCompleted', completed());
+    expect(stored()).toEqual([]);
+  });
+
+  it('keeps the newest 100 entries when storage is full', async () => {
+    await openTab();
+    const quota = new Error('QUOTA_BYTES quota exceeded');
+    mockChrome.storage.local.set.mockRejectedValueOnce(quota);
+    local[`logs:${HOST}`] = Array.from({ length: 150 }, (_, i) => ({ ts: Date.now() - i, requestId: `old-${i}` }));
+    await fire('onCompleted', completed());
+    expect(stored()).toHaveLength(100);
+    expect(stored()[0].requestId).toBe('req-1');
+  });
+});
+
+describe('daily purge (onAlarm)', () => {
+  it('removes expired entries from every host and leaves other keys alone', async () => {
+    sync.retentionDays = 2;
+    const now = Date.now();
+    local = {
+      'logs:a.example.gov': [{ ts: now - 1000, requestId: 'keep' }, { ts: now - 5 * 86_400_000, requestId: 'drop' }],
+      'logs:b.example.gov': [{ ts: now - 9 * 86_400_000, requestId: 'drop-too' }],
+      theme: 'dark',
     };
-
-    it('should return true when X-Socrata-RequestId header is present', () => {
-      const headers = [
-        { name: 'Content-Type', value: 'application/json' },
-        { name: 'X-Socrata-RequestId', value: 'abc123' },
-      ];
-      expect(hasRequiredRequestId(headers)).toBe(true);
-    });
-
-    it('should return false when header is missing', () => {
-      const headers = [{ name: 'Content-Type', value: 'application/json' }];
-      expect(hasRequiredRequestId(headers)).toBe(false);
-    });
-
-    it('should return false when header value is empty', () => {
-      const headers = [{ name: 'X-Socrata-RequestId', value: '' }];
-      expect(hasRequiredRequestId(headers)).toBe(false);
-    });
-
-    it('should be case-insensitive', () => {
-      const headers = [{ name: 'x-socrata-requestid', value: 'abc123' }];
-      expect(hasRequiredRequestId(headers)).toBe(true);
-    });
+    await fire('onAlarm', { name: 'purgeOldLogs' });
+    expect(local['logs:a.example.gov'].map((e: any) => e.requestId)).toEqual(['keep']);
+    expect(local['logs:b.example.gov']).toEqual([]);
+    expect(local.theme).toBe('dark');
   });
 
-  describe('parseSocrataRequest', () => {
-    const parseSocrataRequest = (url: string, method: string, status: number) => {
-      try {
-        const urlObj = new URL(url);
-        const path = urlObj.pathname;
+  it('ignores alarms it does not own', async () => {
+    local = { 'logs:a.example.gov': [{ ts: 1, requestId: 'old' }] };
+    await fire('onAlarm', { name: 'something-else' });
+    expect(local['logs:a.example.gov']).toHaveLength(1);
+  });
+});
 
-        let apiVersion: 'v3' | 'v2.1' | 'v2.0' | 'unknown' = 'unknown';
-        if (path.includes('/api/v3/')) {
-          apiVersion = 'v3';
-        } else if (path.includes('/resource/')) {
-          apiVersion = 'v2.1';
-        } else if (path.includes('/api/views/')) {
-          apiVersion = 'v2.0';
-        }
+describe('toolbar badge (#13)', () => {
+  const text = () => mockChrome.action.setBadgeText.mock.calls.map((c: any[]) => c[0]);
 
-        let resourceType: 'query' | 'export' | 'data' | 'view' | 'catalog' | 'publish' | 'other' = 'other';
-        if (path.includes('/views/') || path.includes('/resource/')) {
-          if (path.includes('/query')) {
-            resourceType = 'query';
-          } else if (path.includes('/export')) {
-            resourceType = 'export';
-          } else if (path.match(/\.(json|csv|geojson|rdf)$/)) {
-            resourceType = 'data';
-          } else {
-            resourceType = 'view';
-          }
-        } else if (path.includes('/catalog')) {
-          resourceType = 'catalog';
-        } else if (path.includes('/publish')) {
-          resourceType = 'publish';
-        }
-
-        let operation: 'read' | 'query' | 'create' | 'update' | 'delete' = 'read';
-        if (method === 'POST') {
-          operation = path.includes('/query') ? 'query' : 'create';
-        } else if (method === 'PUT') {
-          operation = 'update';
-        } else if (method === 'PATCH') {
-          operation = 'update';
-        } else if (method === 'DELETE') {
-          operation = 'delete';
-        }
-
-        let format: 'json' | 'csv' | 'geojson' | 'rdf' = 'json';
-        if (path.endsWith('.csv')) format = 'csv';
-        else if (path.endsWith('.geojson')) format = 'geojson';
-        else if (path.endsWith('.rdf')) format = 'rdf';
-
-        let errorCategory: 'auth' | 'rate-limit' | 'client' | 'server' | null = null;
-        if (status >= 300) {
-          if (status === 401 || status === 403) {
-            errorCategory = 'auth';
-          } else if (status === 429) {
-            errorCategory = 'rate-limit';
-          } else if (status >= 400 && status < 500) {
-            errorCategory = 'client';
-          } else if (status >= 500) {
-            errorCategory = 'server';
-          }
-        }
-
-        return {
-          apiVersion,
-          resourceType,
-          operation,
-          format,
-          errorCategory,
-        };
-      } catch (err) {
-        return {
-          apiVersion: 'unknown' as const,
-          resourceType: 'other' as const,
-          operation: 'read' as const,
-          format: 'json' as const,
-          errorCategory: null,
-        };
-      }
-    };
-
-    it('should detect v3 API', () => {
-      const result = parseSocrataRequest('https://data.wa.gov/api/v3/datasets/abc-123', 'GET', 404);
-      expect(result.apiVersion).toBe('v3');
-    });
-
-    it('should detect v2.1 API (SODA)', () => {
-      const result = parseSocrataRequest('https://data.wa.gov/resource/abc-123.json', 'GET', 404);
-      expect(result.apiVersion).toBe('v2.1');
-    });
-
-    it('should detect v2.0 API', () => {
-      const result = parseSocrataRequest('https://data.wa.gov/api/views/abc-123', 'GET', 404);
-      expect(result.apiVersion).toBe('v2.0');
-    });
-
-    it('should detect query resource type', () => {
-      const result = parseSocrataRequest('https://data.wa.gov/resource/abc-123/query', 'POST', 404);
-      expect(result.resourceType).toBe('query');
-      expect(result.operation).toBe('query');
-    });
-
-    it('should detect export resource type', () => {
-      const result = parseSocrataRequest('https://data.wa.gov/api/views/abc-123/export', 'GET', 404);
-      expect(result.resourceType).toBe('export');
-    });
-
-    it('should detect data resource type from file extension', () => {
-      const result = parseSocrataRequest('https://data.wa.gov/api/views/abc-123.csv', 'GET', 404);
-      expect(result.resourceType).toBe('data');
-      expect(result.format).toBe('csv');
-    });
-
-    it('should detect catalog resource type', () => {
-      const result = parseSocrataRequest('https://data.wa.gov/api/catalog/v1', 'GET', 404);
-      expect(result.resourceType).toBe('catalog');
-    });
-
-    it('should detect operation from HTTP method', () => {
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc-123', 'POST', 200).operation).toBe('create');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc-123', 'PUT', 200).operation).toBe('update');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc-123', 'PATCH', 200).operation).toBe('update');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc-123', 'DELETE', 200).operation).toBe('delete');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc-123', 'GET', 200).operation).toBe('read');
-    });
-
-    it('should detect error categories', () => {
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc', 'GET', 401).errorCategory).toBe('auth');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc', 'GET', 403).errorCategory).toBe('auth');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc', 'GET', 429).errorCategory).toBe('rate-limit');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc', 'GET', 404).errorCategory).toBe('client');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc', 'GET', 500).errorCategory).toBe('server');
-      expect(parseSocrataRequest('https://data.wa.gov/resource/abc', 'GET', 200).errorCategory).toBe(null);
-    });
-
-    it('should detect file formats from extension', () => {
-      expect(parseSocrataRequest('https://data.wa.gov/api/views/abc.json', 'GET', 404).format).toBe('json');
-      expect(parseSocrataRequest('https://data.wa.gov/api/views/abc.csv', 'GET', 404).format).toBe('csv');
-      expect(parseSocrataRequest('https://data.wa.gov/api/views/abc.geojson', 'GET', 404).format).toBe('geojson');
-      expect(parseSocrataRequest('https://data.wa.gov/api/views/abc.rdf', 'GET', 404).format).toBe('rdf');
-    });
+  it('shows the unseen error count for a tab when it finishes loading', async () => {
+    local[`logs:${HOST}`] = [{ status: 500, ts: 10 }, { status: 404, ts: 20 }, { status: 200, ts: 30 }];
+    await openTab();
+    expect(text()).toContainEqual({ text: '2', tabId: 1 });
+    expect(mockChrome.action.setBadgeBackgroundColor).toHaveBeenCalledWith({ color: '#dc2626', tabId: 1 });
   });
 
-  describe('Chrome API listeners', () => {
-    beforeEach(() => {
-      // Load the real background script so it registers its listeners on the mocked chrome
-      jest.isolateModules(() => {
-        require('../background');
-      });
-    });
+  it('refreshes when the logs or the seen-marker for the tab host change', async () => {
+    await openTab();
+    mockChrome.action.setBadgeText.mockClear();
+    local[`logs:${HOST}`] = [{ status: 503, ts: 50 }];
+    await fire('storage.onChanged', { [`logs:${HOST}`]: { newValue: [] } }, 'local');
+    expect(text()).toContainEqual({ text: '1', tabId: 1 });
 
-    it('should register runtime.onInstalled listener', () => {
-      // The background script should have registered listeners
-      expect(mockChrome.runtime.onInstalled.addListener).toHaveBeenCalled();
-    });
+    local[`lastSeen:${HOST}`] = 60;
+    await fire('storage.onChanged', { [`lastSeen:${HOST}`]: { newValue: 60 } }, 'local');
+    expect(text().pop()).toEqual({ text: '', tabId: 1 });
+  });
 
-    it('should register runtime.onStartup listener', () => {
-      expect(mockChrome.runtime.onStartup.addListener).toHaveBeenCalled();
-    });
+  it('clears the badge when the host is added to the denylist', async () => {
+    local[`logs:${HOST}`] = [{ status: 500, ts: 10 }];
+    await openTab();
+    sync.denylist = [HOST];
+    await fire('storage.onChanged', { denylist: { newValue: [HOST] } }, 'sync');
+    expect(text().pop()).toEqual({ text: '', tabId: 1 });
+  });
+});
 
-    it('should register webRequest listeners', () => {
-      expect(mockChrome.webRequest.onBeforeRequest.addListener).toHaveBeenCalled();
-      expect(mockChrome.webRequest.onBeforeSendHeaders.addListener).toHaveBeenCalled();
-      expect(mockChrome.webRequest.onCompleted.addListener).toHaveBeenCalled();
-    });
-
-    it('should register tab listeners', () => {
-      expect(mockChrome.tabs.onActivated.addListener).toHaveBeenCalled();
-      expect(mockChrome.tabs.onUpdated.addListener).toHaveBeenCalled();
-      expect(mockChrome.tabs.onRemoved.addListener).toHaveBeenCalled();
-    });
-
-    it('should register the storage listener that keeps the toolbar badge current (#13)', () => {
-      expect(mockChrome.storage.onChanged.addListener).toHaveBeenCalled();
-    });
+describe('messages', () => {
+  it('ignores messages it does not handle', () => {
+    const respond = jest.fn();
+    const handled = registered.onMessage[0]({ type: 'unknown' }, {}, respond);
+    expect(handled).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
   });
 });
