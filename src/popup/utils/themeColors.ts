@@ -74,15 +74,41 @@ export interface BaseThemeColors {
   destructive?: string;
 }
 
+const AA = 4.5; // WCAG 2.x contrast for normal-size text
+const WHITE = 'hsl(0 0% 100%)';
+const BLACK = 'hsl(0 0% 0%)';
+
+/** Label color for text on `surface`: white when it meets AA (the convention), else black, else whichever is better. */
+function readableOn(surface: string): string {
+  const white = contrastRatio(WHITE, surface);
+  const black = contrastRatio(BLACK, surface);
+  if (white >= AA) return WHITE;
+  return black >= white ? BLACK : WHITE;
+}
+
+/**
+ * Secondary text: the body color moved up to `maxShift` lightness points toward the surfaces (lighter on
+ * light themes, darker on dark ones), stopping before it drops under AA on any of them.
+ */
+function softenText(foreground: string, surfaces: string[], isLight: boolean, maxShift = 35): string {
+  for (let shift = maxShift; shift > 0; shift -= 1) {
+    const candidate = isLight ? lighten(foreground, shift) : darken(foreground, shift);
+    if (surfaces.every((surface) => contrastRatio(candidate, surface) >= AA)) return candidate;
+  }
+  return foreground;
+}
+
 export function generateTheme(base: BaseThemeColors): Record<string, string> {
   const primary = base.primary;
   const background = base.background;
   const foreground = base.foreground;
-  const destructive = base.destructive || 'hsl(0 84% 60%)';
+  const destructive = base.destructive || 'hsl(0 84% 45%)'; // deep enough for white labels to meet AA
 
   // Parse background to determine if it's light or dark theme
   const bgHSL = parseHSL(background);
   const isLight = bgHSL.l > 50;
+
+  const mutedSurface = isLight ? darken(background, 4) : lighten(background, 8);
 
   return {
     '--background': background,
@@ -98,7 +124,7 @@ export function generateTheme(base: BaseThemeColors): Record<string, string> {
 
     // Primary colors
     '--primary': primary,
-    '--primary-foreground': isLight ? lighten(background, 50) : darken(background, 50),
+    '--primary-foreground': readableOn(primary),
 
     // Secondary is a muted version of background
     '--secondary': isLight ? darken(background, 4) : lighten(background, 8),
@@ -106,7 +132,7 @@ export function generateTheme(base: BaseThemeColors): Record<string, string> {
 
     // Muted is even more subtle
     '--muted': isLight ? darken(background, 4) : lighten(background, 8),
-    '--muted-foreground': isLight ? darken(foreground, 35) : lighten(foreground, 35),
+    '--muted-foreground': softenText(foreground, [background, mutedSurface], isLight),
 
     // Accent same as secondary
     '--accent': isLight ? darken(background, 4) : lighten(background, 8),
@@ -114,7 +140,7 @@ export function generateTheme(base: BaseThemeColors): Record<string, string> {
 
     // Destructive (errors/warnings)
     '--destructive': destructive,
-    '--destructive-foreground': isLight ? lighten(background, 50) : darken(background, 50),
+    '--destructive-foreground': readableOn(destructive),
 
     // Borders and inputs
     '--border': isLight ? darken(background, 10) : lighten(background, 10),
@@ -138,4 +164,28 @@ export function generateTheme(base: BaseThemeColors): Record<string, string> {
     '--sidebar-border': isLight ? darken(background, 10) : lighten(background, 10),
     '--sidebar-ring': primary,
   };
+}
+
+// --- WCAG 2.x contrast ---------------------------------------------------------------------------
+
+function hslToRgb({ h, s, l }: HSL): [number, number, number] {
+  const sat = s / 100;
+  const light = l / 100;
+  const a = sat * Math.min(light, 1 - light);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return light - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
+  };
+  return [channel(0), channel(8), channel(4)];
+}
+
+function relativeLuminance(color: string): number {
+  const [r, g, b] = hslToRgb(parseHSL(color)).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG 2.x contrast ratio between two `hsl(h s% l%)` colors (1 to 21). AA needs 4.5 for normal text. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
 }
