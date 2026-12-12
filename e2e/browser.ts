@@ -52,10 +52,10 @@ export interface Issues {
 }
 
 /**
- * Known, tracked console noise that must not fail the smoke test. Remove an entry when its issue is fixed.
- * #45: Recharts logs a zero-size warning on each Dashboard mount.
+ * Known, tracked console noise that must not fail the smoke test. Add an entry only with an open issue
+ * and remove it when that issue is fixed.
  */
-const KNOWN_WARNINGS: RegExp[] = [/The width\(0\) and height\(0\) of chart should be greater than 0/];
+const KNOWN_WARNINGS: RegExp[] = [];
 
 /** Records console errors/warnings, uncaught exceptions and failed requests (CSP blocks included). */
 export function trackIssues(page: Page, ignoreHosts: string[] = ['status.socrata.com']): Issues {

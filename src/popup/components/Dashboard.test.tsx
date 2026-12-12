@@ -90,7 +90,7 @@ describe('Dashboard date range filtering', () => {
     render(<Dashboard />);
 
     await waitFor(() => {
-      const openCasesValue = screen.getByText('Open Cases').nextElementSibling;
+      const openCasesValue = screen.getByText('Open Cases', { selector: 'div' }).nextElementSibling;
       expect(openCasesValue).toHaveTextContent('2');
     });
 
@@ -108,7 +108,7 @@ describe('Dashboard date range filtering', () => {
     fireEvent.change(screen.getByLabelText(/date range unit/i), { target: { value: 'day' } });
 
     await waitFor(() => {
-      const openCasesValue = screen.getByText('Open Cases').nextElementSibling;
+      const openCasesValue = screen.getByText('Open Cases', { selector: 'div' }).nextElementSibling;
       expect(openCasesValue).toHaveTextContent('1');
     });
 
