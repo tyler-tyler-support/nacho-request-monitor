@@ -47,6 +47,13 @@ See [Development](https://github.com/tyler-tyler-support/nacho-request-monitor/w
 - CI (type-check, tests, build) must be green.
 - Update the wiki or `CLAUDE.md` when behavior or conventions change.
 
+## Branch protection
+`main` is protected by a ruleset ("Protect main"):
+- Changes land through a pull request with **1 approving review** (stale approvals are dismissed when new commits are pushed, and all review threads must be resolved).
+- The **CI `verify`** check must pass and the branch must be up to date with `main`.
+- Linear history only, no force pushes, no deletion.
+- **Repository admins are exempt** and can bypass these rules. Use that for emergencies, not as the default path.
+
 ## 6. Merge and release
 - Merge with **Squash and merge** (the PR title becomes the commit). The branch is deleted automatically.
 - Pushing to `main` redeploys the [GitHub Pages demo](https://tyler-tyler-support.github.io/nacho-request-monitor/).
