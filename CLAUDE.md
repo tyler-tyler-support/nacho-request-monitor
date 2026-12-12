@@ -33,6 +33,10 @@ Nacho Request Monitor (MVP Refactor) is a Chrome Extension (Manifest V3) that ca
 
 When asked to "finish the refactor" or port a specific feature, check the original's implementation first (`../nacho-request/background.js`, `../nacho-request/popup/popup.js`, `../nacho-request/options/`), then adapt it to this repo's architecture rather than redesigning it from scratch.
 
+## Workflow
+
+Work is issue-driven: log a GitHub issue (templates in `.github/ISSUE_TEMPLATE`), track it on the project board, branch as `<type>/<issue#>-<desc>`, write the failing test first, and open **one PR per issue** with `Closes #N` (squash merge). CI runs type-check, tests and build. Do not commit straight to `main` or bundle unrelated fixes into a PR. Full details: `CONTRIBUTING.md`. Bugs and tasks live on the boards linked there.
+
 ## Development Setup
 
 ```bash

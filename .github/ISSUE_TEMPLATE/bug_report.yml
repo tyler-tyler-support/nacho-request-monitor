@@ -1,0 +1,63 @@
+name: Bug report
+description: Something is broken or behaves differently than documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [Troubleshooting wiki page](https://github.com/tyler-tyler-support/nacho-request-monitor/wiki/Troubleshooting) first.
+        **Do not paste cookies, CSRF tokens, request IDs from private portals or customer data.**
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: One or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Cases tab
+        2. Group by Status
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include a screenshot and any console errors (service worker or popup).
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Requests tab / capture
+        - Dashboard
+        - Cases tab
+        - API tab
+        - Tools tab
+        - Settings / themes
+        - Sidebar / footer
+        - Content scripts (Dynamics, Zendesk, KB)
+        - Background service worker
+        - Web demo / Pages
+        - Build / CI
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Extension version, Chrome version, and whether this is the extension popup or the web demo.
+      placeholder: "v0.1.0, Chrome 131, extension popup"

@@ -1,0 +1,32 @@
+name: Needs validation
+description: Something that appears to work but hasn't been verified (real data, real Chrome, edge cases).
+labels: [validation]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs validating?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it's unverified
+      description: For example "only checked against demo data" or "selectors may have changed upstream".
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to validate
+      description: Concrete steps and the expected result.
+      placeholder: |
+        1. ...
+        Expected: ...
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: If it fails
+      description: Open a bug and link it here. If it passes, close this issue with a comment of what you checked.

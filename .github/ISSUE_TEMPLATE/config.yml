@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation (wiki)
+    url: https://github.com/tyler-tyler-support/nacho-request-monitor/wiki
+    about: Setup steps, feature docs and troubleshooting. Check here first.

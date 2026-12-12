@@ -1,0 +1,46 @@
+name: Task / feature
+description: A piece of planned work (feature, port from the original extension, refactor, chore).
+labels: [task]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What outcome do we want, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: A checklist a reviewer can verify. Each item should be testable.
+      placeholder: |
+        - [ ] ...
+        - [ ] Tests written first and passing
+        - [ ] Docs/wiki updated if behavior changes
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / references
+      description: Links to the original extension's code, designs, related issues.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Requests tab / capture
+        - Dashboard
+        - Cases tab
+        - API tab
+        - Tools tab
+        - Settings / themes
+        - Sidebar / footer
+        - Content scripts (Dynamics, Zendesk, KB)
+        - Background service worker
+        - Web demo / Pages
+        - Build / CI
+        - Docs
+    validations:
+      required: true
