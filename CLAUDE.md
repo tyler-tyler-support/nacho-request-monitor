@@ -38,6 +38,7 @@ When asked to "finish the refactor" or port a specific feature, check the origin
 Work is issue-driven: log a GitHub issue (templates in `.github/ISSUE_TEMPLATE`), track it on the project board, branch as `<type>/<issue#>-<desc>`, write the failing test first, and open **one PR per issue** with `Closes #N` (squash merge). CI runs type-check, tests and build. Do not commit straight to `main` or bundle unrelated fixes into a PR. Full details: `CONTRIBUTING.md`. Bugs and tasks live on the boards linked there.
 
 - **Commit identity:** author and push with the GitHub noreply address, never the work email in the machine's git config: `git -c user.name=tyler-tyler-support -c user.email=199683003+tyler-tyler-support@users.noreply.github.com commit …`. The merge API can't set an author email, so squash merges from the CLI may pick up the account's default email; check `git log --format='%ae'` after merging.
+- **`main` moved under an open PR:** rebase the PR branch onto `main`, re-run `npm test`/type-check, push **that branch only** with `git push --force-with-lease origin <branch>`, wait for CI, then merge. Never force-push `main`.
 - **Wiki:** it is a separate repo (`nacho-request-monitor.wiki.git`, branch `master`) that only exists after the first page is created in the GitHub UI. Clone it, edit, and push with the same noreply identity.
 
 ## Development Setup
