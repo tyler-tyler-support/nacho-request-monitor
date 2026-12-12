@@ -6,6 +6,7 @@ import { SelectField } from './ui/SelectField';
 import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
 import { Tabs } from './ui/Tabs';
+import { Dialog } from './ui/Dialog';
 import { useAppSelector } from '../hooks/useRedux';
 import { selectCurrentDomain, selectAvailableDomains } from '../store/slices/logsSlice';
 
@@ -407,6 +408,8 @@ export const ApiTroubleshooting: React.FC = () => {
   );
 
   const [loadingIndex, setLoadingIndex] = useState<number | null>(null);
+  // Index of a state-changing call waiting for the user's confirmation.
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [results, setResults] = useState<Record<number, { status: number; body: string; headers: Record<string, string> }>>({});
 
   const handleSend = async (index: number) => {
@@ -558,7 +561,9 @@ export const ApiTroubleshooting: React.FC = () => {
                   type="button"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleSend(absoluteIndex);
+                    // Anything but a GET changes data on a live portal: confirm first.
+                    if (endpoint.method === 'GET') handleSend(absoluteIndex);
+                    else setPendingIndex(absoluteIndex);
                   }}
                   disabled={loadingIndex === absoluteIndex}
                 >
@@ -604,6 +609,55 @@ export const ApiTroubleshooting: React.FC = () => {
           );
         })}
       </div>
+
+      {pendingIndex !== null && (() => {
+        const pending = API_ENDPOINTS[pendingIndex];
+        const pendingUrl = getUrlForEndpoint(pendingIndex, pending);
+        let host = '';
+        try {
+          host = new URL(pendingUrl).hostname;
+        } catch {
+          host = '(invalid URL)';
+        }
+        return (
+          <Dialog open label={`Confirm ${pending.method} request`} onClose={() => setPendingIndex(null)}>
+            <div className="space-y-3 text-sm">
+              <p>
+                This sends a request that can change data on a live portal, using your signed-in session.
+                It cannot be undone from here.
+              </p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                <dt className="text-muted-foreground">Call</dt>
+                <dd>{pending.name}</dd>
+                <dt className="text-muted-foreground">Method</dt>
+                <dd>
+                  <Badge variant={pending.method === 'DELETE' ? 'error' : 'warning'}>{pending.method}</Badge>
+                </dd>
+                <dt className="text-muted-foreground">Domain</dt>
+                <dd>{host}</dd>
+                <dt className="text-muted-foreground">URL</dt>
+                <dd className="font-mono text-xs break-all">{pendingUrl}</dd>
+              </dl>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setPendingIndex(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant={pending.method === 'DELETE' ? 'destructive' : 'default'}
+                  onClick={() => {
+                    const index = pendingIndex;
+                    setPendingIndex(null);
+                    handleSend(index);
+                  }}
+                >
+                  Send {pending.method}
+                </Button>
+              </div>
+            </div>
+          </Dialog>
+        );
+      })()}
     </div>
   );
 };
