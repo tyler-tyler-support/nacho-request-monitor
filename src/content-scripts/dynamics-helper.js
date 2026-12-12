@@ -392,7 +392,7 @@
         let timestampMs = 0;
 
         if (entry) {
-          // Get the title/type from aria-label (e.g., "Internal Support Note from: Tyler Cooper")
+          // Get the title/type from aria-label (e.g., "Internal Support Note from: Alex Demo")
           const ariaLabel = entry.getAttribute('aria-label');
           if (ariaLabel) {
             // Extract the title (everything before "from:")
@@ -637,12 +637,9 @@
       }
     }
 
+    // Never guess a name: callers treat null as "unknown user" (no assignee filtering, error notification).
     console.warn('[Dynamics Helper] Could not find current user name');
-
-    // Last resort: hardcode for Tyler Cooper based on the context
-    cachedUserName = 'Tyler Cooper';
-    await chrome.storage.local.set({ currentUserName: 'Tyler Cooper' });
-    return 'Tyler Cooper';
+    return null;
   }
 
   // Store case information in chrome.storage
@@ -2968,4 +2965,12 @@
     childList: true,
     subtree: true
   });
+
+  // Test hook: a no-op in the browser (no `module`), lets Jest exercise user-name detection.
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      getCurrentUserName,
+      resetUserNameCache: () => { cachedUserName = null; },
+    };
+  }
 })();
