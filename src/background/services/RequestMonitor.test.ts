@@ -54,30 +54,32 @@ describe('RequestMonitor', () => {
   });
 
   describe('parseApiVersion', () => {
-    it('detects v3 API from /api/views/', () => {
-      expect(monitor.parseApiVersion('https://data.seattle.gov/api/views/abc123')).toBe('v3');
+    // Semantics come from the shared parser, which is what the service worker ships (#7).
+    it('detects v3 API from /api/v3/', () => {
+      expect(monitor.parseApiVersion('https://data.seattle.gov/api/v3/views/abc123/query.json')).toBe('v3');
     });
 
-    it('detects v2.1 API from /api/catalog/v1', () => {
-      expect(monitor.parseApiVersion('https://data.seattle.gov/api/catalog/v1')).toBe('v2.1');
+    it('detects v2.1 API from /resource/', () => {
+      expect(monitor.parseApiVersion('https://data.seattle.gov/resource/abc123.json')).toBe('v2.1');
     });
 
-    it('detects v2.0 API from /resource/', () => {
-      expect(monitor.parseApiVersion('https://data.seattle.gov/resource/abc123.json')).toBe('v2.0');
+    it('detects v2.0 API from /api/views/', () => {
+      expect(monitor.parseApiVersion('https://data.seattle.gov/api/views/abc123')).toBe('v2.0');
     });
 
     it('returns unknown for unrecognized patterns', () => {
+      expect(monitor.parseApiVersion('https://data.seattle.gov/api/catalog/v1')).toBe('unknown');
       expect(monitor.parseApiVersion('https://data.seattle.gov/other/path')).toBe('unknown');
     });
   });
 
   describe('parseResourceType', () => {
     it('detects query endpoints', () => {
-      expect(monitor.parseResourceType('https://data.seattle.gov/api/views/abc123/rows')).toBe('query');
+      expect(monitor.parseResourceType('https://data.seattle.gov/api/v3/views/abc123/query.json')).toBe('query');
     });
 
     it('detects export endpoints', () => {
-      expect(monitor.parseResourceType('https://data.seattle.gov/api/views/abc123/rows.csv')).toBe('export');
+      expect(monitor.parseResourceType('https://data.seattle.gov/api/views/abc123/export.csv')).toBe('export');
     });
 
     it('detects data endpoints', () => {
@@ -106,11 +108,15 @@ describe('RequestMonitor', () => {
       expect(monitor.parseOperation('GET', 'https://data.seattle.gov/api/views/abc123')).toBe('read');
     });
 
-    it('detects query operations from GET with /rows', () => {
-      expect(monitor.parseOperation('GET', 'https://data.seattle.gov/api/views/abc123/rows')).toBe('query');
+    it('keeps GET /rows as a read', () => {
+      expect(monitor.parseOperation('GET', 'https://data.seattle.gov/api/views/abc123/rows')).toBe('read');
     });
 
-    it('detects create operations from POST', () => {
+    it('detects query operations from POST to /query', () => {
+      expect(monitor.parseOperation('POST', 'https://data.seattle.gov/api/v3/views/abc123/query.json')).toBe('query');
+    });
+
+    it('detects create operations from other POSTs', () => {
       expect(monitor.parseOperation('POST', 'https://data.seattle.gov/api/views/abc123')).toBe('create');
     });
 
@@ -141,8 +147,8 @@ describe('RequestMonitor', () => {
       expect(monitor.parseFormat('https://data.seattle.gov/resource/abc123.rdf')).toBe('rdf');
     });
 
-    it('returns null for no explicit format', () => {
-      expect(monitor.parseFormat('https://data.seattle.gov/api/views/abc123')).toBe(null);
+    it('defaults to json when there is no explicit format', () => {
+      expect(monitor.parseFormat('https://data.seattle.gov/api/views/abc123')).toBe('json');
     });
   });
 
@@ -200,7 +206,7 @@ describe('RequestMonitor', () => {
         duration: 150,
         sessionCookie: 'session-abc',
         csrfToken: 'csrf-xyz',
-        apiVersion: 'v2.0',
+        apiVersion: 'v2.1',
         resourceType: 'data',
         operation: 'read',
         format: 'json',

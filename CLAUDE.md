@@ -123,7 +123,7 @@ Single-file service worker (entry point `src/background/index.ts` just imports i
 
 Content scripts write `dynamicsCaseList` / `zendeskTicketList` straight to `chrome.storage.local` (what the UI reads) and send no runtime messages; `src/__tests__/runtime-messages.test.ts` fails if any `sendMessage({ type })` lacks a handler in `background.ts`.
 
-`RequestMonitor.ts` and `SocrataCaseService.ts` under `src/background/services/` are separately testable services; `RequestMonitor` duplicates most of the parsing logic that also lives inline in `background.ts` — check both when changing request-parsing behavior, since `background.ts` (not `RequestMonitor`) is what actually runs in the service worker.
+`RequestMonitor.ts` and `SocrataCaseService.ts` under `src/background/services/` are separately testable services. Request classification (API version, resource type, operation, format, error category) lives in one shared function, `parseSocrataRequest()` in `src/shared/utils/socrataRequest.ts`, used by both `background.ts` (what runs in the service worker) and `RequestMonitor`, so the tested code is the shipped code.
 
 ### Popup — `src/popup/`
 React 18 + Redux Toolkit. `App.tsx` owns tab state (`dashboard | requests | api | tools | cases | calendar | automate | settings`) and renders the sidebar (labelled in fullscreen/tab mode, compact icon-only in the 800px popup) plus the active tab's component:
@@ -177,6 +177,6 @@ Run `npm test` for the current pass/fail count rather than trusting any number i
 
 ## Common Development Tasks
 
-- **Change request filtering/parsing** — edit `chrome.webRequest.onCompleted` handler and `parseSocrataRequest()` in `src/background/background.ts`. If you also touch `RequestMonitor.ts`, keep both in sync or note the drift.
+- **Change request filtering/parsing** — edit the `chrome.webRequest.onCompleted` handler in `src/background/background.ts`, and classification rules in `parseSocrataRequest()` (`src/shared/utils/socrataRequest.ts`, with tests alongside).
 - **Add a Cases source** — follow the `SocrataCase`/`ZendeskTicket` pattern: define a type in `src/shared/types/`, populate a `*List` storage key, then extend the `CombinedItem` union and rendering branches in `Cases.tsx`.
 - **Port a feature from the original** — read the corresponding code in `../nacho-request/` first (`background.js` for capture/storage logic, `popup/popup.js` for UI behavior, `options/` for settings), then implement it as a typed service/component here rather than copying the vanilla JS directly.

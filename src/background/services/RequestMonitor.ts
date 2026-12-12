@@ -1,5 +1,6 @@
 import type { IStorageService } from '@shared/services/StorageService';
 import type { LogEntry } from '@shared/types';
+import { parseSocrataRequest } from '@shared/utils/socrataRequest';
 
 interface RequestDetails {
   url: string;
@@ -31,94 +32,26 @@ export class RequestMonitor {
     return hasRequestIdHeader || false;
   }
 
-  parseApiVersion(url: string): 'v3' | 'v2.1' | 'v2.0' | 'unknown' {
-    if (url.includes('/api/views/')) {
-      return 'v3';
-    }
-    if (url.includes('/api/catalog/v1')) {
-      return 'v2.1';
-    }
-    if (url.includes('/resource/')) {
-      return 'v2.0';
-    }
-    return 'unknown';
+  // Request classification lives in one shared parser (also used by the service worker), so what is
+  // tested here is what ships.
+  parseApiVersion(url: string): LogEntry['apiVersion'] {
+    return parseSocrataRequest(url, 'GET', 200).apiVersion;
   }
 
-  parseResourceType(
-    url: string
-  ): 'query' | 'export' | 'data' | 'view' | 'catalog' | 'publish' | 'other' {
-    if (url.includes('/rows.csv') || url.includes('/rows.json')) {
-      return 'export';
-    }
-    if (url.includes('/rows')) {
-      return 'query';
-    }
-    if (url.includes('/resource/')) {
-      return 'data';
-    }
-    if (url.includes('/api/catalog/')) {
-      return 'catalog';
-    }
-    if (url.includes('/api/publishing/')) {
-      return 'publish';
-    }
-    if (url.includes('/api/views/')) {
-      return 'view';
-    }
-    return 'other';
+  parseResourceType(url: string): LogEntry['resourceType'] {
+    return parseSocrataRequest(url, 'GET', 200).resourceType;
   }
 
-  parseOperation(
-    method: string,
-    url: string
-  ): 'read' | 'query' | 'create' | 'update' | 'delete' {
-    if (method === 'GET') {
-      return url.includes('/rows') ? 'query' : 'read';
-    }
-    if (method === 'POST') {
-      return 'create';
-    }
-    if (method === 'PUT' || method === 'PATCH') {
-      return 'update';
-    }
-    if (method === 'DELETE') {
-      return 'delete';
-    }
-    return 'read';
+  parseOperation(method: string, url: string): LogEntry['operation'] {
+    return parseSocrataRequest(url, method, 200).operation;
   }
 
-  parseFormat(url: string): 'json' | 'csv' | 'geojson' | 'rdf' | null {
-    if (url.includes('.json')) {
-      return 'json';
-    }
-    if (url.includes('.csv')) {
-      return 'csv';
-    }
-    if (url.includes('.geojson')) {
-      return 'geojson';
-    }
-    if (url.includes('.rdf')) {
-      return 'rdf';
-    }
-    return null;
+  parseFormat(url: string): NonNullable<LogEntry['format']> {
+    return parseSocrataRequest(url, 'GET', 200).format;
   }
 
-  categorizeError(
-    status: number
-  ): 'auth' | 'rate-limit' | 'client' | 'server' | null {
-    if (status === 401 || status === 403) {
-      return 'auth';
-    }
-    if (status === 429) {
-      return 'rate-limit';
-    }
-    if (status >= 400 && status < 500) {
-      return 'client';
-    }
-    if (status >= 500 && status < 600) {
-      return 'server';
-    }
-    return null;
+  categorizeError(status: number): LogEntry['errorCategory'] {
+    return parseSocrataRequest('https://x.invalid/', 'GET', status).errorCategory;
   }
 
   async createLogEntry(

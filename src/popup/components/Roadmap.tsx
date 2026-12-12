@@ -88,7 +88,6 @@ const REMAINING: TodoGroup[] = [
     title: 'Tech debt / cleanup',
     items: [
       'Fix the failing Cases.test.tsx suite (ambiguous combobox queries)',
-      'Reconcile RequestMonitor.ts with the duplicate parsing logic inline in background.ts',
     ],
   },
 ];
