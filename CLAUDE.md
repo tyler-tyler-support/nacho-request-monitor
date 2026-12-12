@@ -65,6 +65,7 @@ npm run test:coverage
 npm run type-check    # tsc --noEmit
 npm run lint          # correctness-focused ESLint (no style rules); 0 errors required, CI runs it
 npm run test:e2e      # builds dist/ and smoke-tests it in real Chrome (puppeteer-core, e2e/)
+git tag vX.Y.Z && git push origin vX.Y.Z   # publishes a release via .github/workflows/release.yml (tag must equal the manifest version)
 npm run icons         # regenerate src/assets/icon-{16,32,48,128}.png (scripts/generate-icons.js, uses system Chrome)
 ```
 

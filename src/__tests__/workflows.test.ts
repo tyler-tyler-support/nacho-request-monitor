@@ -19,7 +19,7 @@ const MIN_MAJOR: Record<string, number> = {
 
 describe('GitHub Actions workflows', () => {
   it('has the workflows we rely on', () => {
-    expect(files).toEqual(expect.arrayContaining(['ci.yml', 'pages.yml']));
+    expect(files).toEqual(expect.arrayContaining(['ci.yml', 'pages.yml', 'release.yml']));
   });
 
   it.each(files)('%s uses only action versions that run on Node 24', (file) => {
@@ -33,5 +33,37 @@ describe('GitHub Actions workflows', () => {
     const versions = new Set(files.flatMap((f) => [...read(f).matchAll(/node-version:\s*(\d+)/g)].map((m) => m[1])));
     expect([...versions]).toHaveLength(1);
     expect(Number([...versions][0])).toBeGreaterThanOrEqual(22);
+  });
+});
+
+describe('release workflow (#20)', () => {
+  const release = () => read('release.yml');
+
+  it('runs on version tags and can be dry-run by hand', () => {
+    expect(release()).toMatch(/tags:\s*\[\s*'v\*'\s*\]/);
+    expect(release()).toMatch(/workflow_dispatch:/);
+  });
+
+  it('verifies the tag against the manifest, tests, packages, and publishes the zip with generated notes', () => {
+    const text = release();
+    expect(text).toMatch(/check-release-version\.js/);
+    expect(text).toMatch(/npm test/);
+    expect(text).toMatch(/npm run package/);
+    expect(text).toMatch(/gh release create/);
+    expect(text).toMatch(/--generate-notes/);
+    expect(text).toMatch(/nacho-request-monitor\.zip/);
+  });
+
+  it('only publishes for real tag pushes, never for a dry run', () => {
+    expect(release()).toMatch(/if:\s*github\.event_name == 'push'[\s\S]*gh release create/);
+  });
+
+  it('has the permission to create releases and nothing broader', () => {
+    expect(release()).toMatch(/permissions:\s*\n\s*contents:\s*write/);
+  });
+
+  it('passes the tag through an environment variable, not interpolated into the shell command', () => {
+    expect(release()).not.toMatch(/run:[^\n]*\$\{\{\s*inputs\./);
+    expect(release()).not.toMatch(/run:[^\n]*\$\{\{\s*github\.ref_name/);
   });
 });

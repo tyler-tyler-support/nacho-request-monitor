@@ -1,0 +1,58 @@
+name: Release
+
+# Push a tag like v0.2.0 (after bumping the version in src/manifest.json) to build, test and publish
+# a GitHub release with nacho-request-monitor.zip attached. Run it by hand to dry-run the checks and
+# build without publishing anything.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to check against the manifest version (dry run: nothing is published)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check the tag matches the manifest version
+        run: node scripts/check-release-version.js "$TAG"
+
+      - name: Test
+        run: npm test
+
+      - name: Package (production build, zip without source maps)
+        run: npm run package
+
+      - name: Publish the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" nacho-request-monitor.zip --title "$TAG" --generate-notes --verify-tag
+
+      - name: Keep the zip as a build artifact (dry run only)
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nacho-request-monitor-${{ env.TAG }}
+          path: nacho-request-monitor.zip

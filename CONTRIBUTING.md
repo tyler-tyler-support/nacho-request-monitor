@@ -60,7 +60,7 @@ If `main` has moved since you branched, rebase your branch onto it, re-run tests
 ## 6. Merge and release
 - Merge with **Squash and merge** (the PR title becomes the commit). The branch is deleted automatically.
 - Pushing to `main` redeploys the [GitHub Pages demo](https://tyler-tyler-support.github.io/nacho-request-monitor/).
-- Releases: bump the version in `src/manifest.json` and `package.json`, run `npm test && npm run package`, then create a GitHub release with `nacho-request-monitor.zip` attached.
+- **Releases are automated.** Bump the version in `src/manifest.json` (and `package.json`), merge it, then push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`. The **Release** workflow checks the tag equals the manifest version (`scripts/check-release-version.js`), runs the tests, builds `nacho-request-monitor.zip` (no source maps) and publishes a GitHub release with notes generated from the merged PR titles. To rehearse without publishing, run the workflow by hand from the Actions tab (**Run workflow**); it does everything except the publish step and keeps the zip as a build artifact.
 
 ## Validation issues
 A `validation` issue is closed by checking the thing and commenting what you did and saw. If it fails, open a bug, link it, and keep the validation issue open until the bug is fixed.
