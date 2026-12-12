@@ -37,6 +37,9 @@ When asked to "finish the refactor" or port a specific feature, check the origin
 
 Work is issue-driven: log a GitHub issue (templates in `.github/ISSUE_TEMPLATE`), track it on the project board, branch as `<type>/<issue#>-<desc>`, write the failing test first, and open **one PR per issue** with `Closes #N` (squash merge). CI runs type-check, tests and build. Do not commit straight to `main` or bundle unrelated fixes into a PR. Full details: `CONTRIBUTING.md`. Bugs and tasks live on the boards linked there.
 
+- **Commit identity:** author and push with the GitHub noreply address, never the work email in the machine's git config: `git -c user.name=tyler-tyler-support -c user.email=199683003+tyler-tyler-support@users.noreply.github.com commit …`. The merge API can't set an author email, so squash merges from the CLI may pick up the account's default email; check `git log --format='%ae'` after merging.
+- **Wiki:** it is a separate repo (`nacho-request-monitor.wiki.git`, branch `master`) that only exists after the first page is created in the GitHub UI. Clone it, edit, and push with the same noreply identity.
+
 ## Development Setup
 
 ```bash
@@ -56,7 +59,7 @@ Then load `dist/` as an unpacked extension via `chrome://extensions/` → Develo
 
 ### Web-page build (no extension install)
 
-`npm run build` / `npm run dev` also emit `dist-web/index.html` (`npm run build:web` builds just this target; `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to `main`) (gitignored, not part of the extension zip): the same popup UI as a normal page, openable via `file://`. `src/web/chromeShim.ts` stubs `chrome.storage` (localStorage-backed, `nacho-web:*` keys), `tabs`, `cookies`, `alarms`, `runtime` and seeds demo logs/cases from `src/web/seedData.ts`; it never overrides a real `chrome.storage`. Use it for visual checks with chrome-devtools MCP, which can't load unpacked extensions. Background service worker and content scripts don't run there, so data is demo-only. If the popup starts using a new `chrome.*` API, add a stub to the shim (test first in `chromeShim.test.ts`).
+`npm run build` / `npm run dev` also emit `dist-web/index.html` (`npm run build:web` builds just this target; `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to `main`) (gitignored, not part of the extension zip): the same popup UI as a normal page, openable via `file://`. `src/web/chromeShim.ts` stubs `chrome.storage` (localStorage-backed, `nacho-web:*` keys), `tabs`, `cookies`, `alarms`, `runtime` and seeds demo logs/cases from `src/web/seedData.ts`; it never overrides a real `chrome.storage`. Demo data is seeded once per browser: after changing `seedData.ts`, run `localStorage.clear()` on the page and reload to see it. Use it for visual checks with chrome-devtools MCP, which can't load unpacked extensions. Background service worker and content scripts don't run there, so data is demo-only. If the popup starts using a new `chrome.*` API, add a stub to the shim (test first in `chromeShim.test.ts`).
 
 ```bash
 npm test              # jest
@@ -120,7 +123,7 @@ Note: `src/content-scripts/dynamics-helper.js` sends a `mergeCaseData` message v
 `RequestMonitor.ts` and `SocrataCaseService.ts` under `src/background/services/` are separately testable services; `RequestMonitor` duplicates most of the parsing logic that also lives inline in `background.ts` — check both when changing request-parsing behavior, since `background.ts` (not `RequestMonitor`) is what actually runs in the service worker.
 
 ### Popup — `src/popup/`
-React 18 + Redux Toolkit. `App.tsx` owns tab state (`dashboard | requests | api | tools | cases | calendar | automate | settings`) and renders the sidebar (fullscreen/tab mode only — the 800px popup mode has no sidebar) plus the active tab's component:
+React 18 + Redux Toolkit. `App.tsx` owns tab state (`dashboard | requests | api | tools | cases | calendar | automate | settings`) and renders the sidebar (labelled in fullscreen/tab mode, compact icon-only in the 800px popup) plus the active tab's component:
 
 - **Dashboard** (`Dashboard.tsx`) — Recharts-based stats/trends, currently driven off `socrataCaseList` only
 - **Requests** (`RequestsView.tsx` + `FilterPanel.tsx`) — the ported core feature; Redux-backed filtering/sorting via `logsSlice.ts`
@@ -167,7 +170,7 @@ Copied verbatim into `dist/` by webpack; registered in `src/manifest.json`.
 
 **Always use TDD with Jest.** Write the failing test in the relevant `*.test.ts`/`*.test.tsx` file before writing the implementation, then implement until it's green. This is how the existing suite was built (see `RequestMonitor.test.ts`, `logsSlice.test.ts`, `formatters.test.ts`) and it's the expected workflow for new background services, Redux slices, and utilities alike. Component tests use React Testing Library (`@testing-library/react`) — test behavior (what the user sees/does), not implementation details.
 
-Run `npm test` for the current pass/fail count rather than trusting any number in `README.md`/`MVP_COMPLETION_SUMMARY.md`/`TEST_RESULTS.md` — those were written at earlier MVP milestones and are already stale relative to the current test suite (as of writing, several `Cases.test.tsx`-related tests fail due to `getByRole('combobox')` matching multiple selects). Treat those three files as historical snapshots, not current status.
+Run `npm test` for the current pass/fail count rather than trusting any number in `README.md`/`MVP_COMPLETION_SUMMARY.md`/`TEST_RESULTS.md` — those were written at earlier MVP milestones and are already stale relative to the current test suite. Treat those three files as historical snapshots, not current status.
 
 ## Common Development Tasks
 
