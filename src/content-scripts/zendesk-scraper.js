@@ -126,12 +126,6 @@
       await chrome.storage.local.set({ zendeskTicketList: tickets });
       console.log(`[Zendesk Scraper] Saved ${tickets.length} tickets to storage`);
 
-      // Send message to background script
-      chrome.runtime.sendMessage({
-        type: 'zendeskTicketsScraped',
-        count: tickets.length
-      });
-
       // Show notification
       showNotification(`Updated ${tickets.length} Zendesk tickets`);
     } catch (err) {

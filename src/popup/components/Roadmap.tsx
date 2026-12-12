@@ -87,7 +87,6 @@ const REMAINING: TodoGroup[] = [
   {
     title: 'Tech debt / cleanup',
     items: [
-      'Wire up or remove the background mergeCaseData message handler (currently a no-op)',
       'Fix the failing Cases.test.tsx suite (ambiguous combobox queries)',
       'Reconcile RequestMonitor.ts with the duplicate parsing logic inline in background.ts',
     ],

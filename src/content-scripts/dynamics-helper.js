@@ -889,12 +889,6 @@
         if (addedCount > 0) {
           showNotification(`Added ${addedCount} new case${addedCount !== 1 ? 's' : ''}`, 'success');
         }
-
-        // Notify background script to merge with logs
-        chrome.runtime.sendMessage({
-          type: 'mergeCaseData',
-          cases: mergedCases
-        });
       } catch (err) {
         console.error('[Dynamics Helper] Failed to store cases:', err);
         showNotification('Failed to store case data', 'error');
@@ -1718,12 +1712,6 @@
             cases.splice(existingIndex, 1);
             await chrome.storage.local.set({ dynamicsCaseList: cases });
             showNotification(`Case ${caseId} removed from your list`, 'success');
-
-            // Notify background script to update logs
-            chrome.runtime.sendMessage({
-              type: 'mergeCaseData',
-              cases: cases
-            });
           } else {
             showNotification(`Case ${caseId} not assigned to you`, 'info');
           }
@@ -1762,16 +1750,6 @@
       }
 
       await chrome.storage.local.set({ dynamicsCaseList: cases });
-
-      // Trigger background script to merge with logs
-      chrome.runtime.sendMessage({
-        type: 'mergeCaseData',
-        cases: cases
-      }, (response) => {
-        if (chrome.runtime.lastError) {
-          console.error('[Dynamics Helper] Error sending message:', chrome.runtime.lastError);
-        }
-      });
     } catch (err) {
       console.error('[Dynamics Helper] autoRefreshIndividualCase failed:', err);
     }

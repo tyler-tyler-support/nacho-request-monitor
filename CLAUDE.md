@@ -121,7 +121,7 @@ Single-file service worker (entry point `src/background/index.ts` just imports i
 - `chrome.alarms` — daily `purgeOldLogs` job and (if enabled) `refreshSocrataCases` job
 - `chrome.runtime.onMessage` — currently only handles `{type: 'refreshSocrataCases'}` (manual refresh button in Settings)
 
-Note: `src/content-scripts/dynamics-helper.js` sends a `mergeCaseData` message via `chrome.runtime.sendMessage`, but `background.ts` has no listener for it — that message is currently a no-op. It's harmless because the content script also writes `dynamicsCaseList` directly to `chrome.storage.local`, which is what the UI actually reads.
+Content scripts write `dynamicsCaseList` / `zendeskTicketList` straight to `chrome.storage.local` (what the UI reads) and send no runtime messages; `src/__tests__/runtime-messages.test.ts` fails if any `sendMessage({ type })` lacks a handler in `background.ts`.
 
 `RequestMonitor.ts` and `SocrataCaseService.ts` under `src/background/services/` are separately testable services; `RequestMonitor` duplicates most of the parsing logic that also lives inline in `background.ts` — check both when changing request-parsing behavior, since `background.ts` (not `RequestMonitor`) is what actually runs in the service worker.
 
