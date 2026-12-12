@@ -1,3 +1,6 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import type { Browser, ElementHandle, Page, WebWorker } from 'puppeteer-core';
@@ -302,6 +305,54 @@ describe('request capture and toolbar badge against a real server (#13, #24)', (
       await tab.close();
       await worker.evaluate((h) => chrome.storage.local.remove([`logs:${h}`, `lastSeen:${h}`]), host);
     }
+  });
+});
+
+describe('Import JSON in the real extension (#66, #28)', () => {
+  const importFile = async (contents: string) => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nacho-import-')), 'logs.json');
+    fs.writeFileSync(file, contents);
+    const { page } = await openPopup(800);
+    const dialogs: string[] = [];
+    page.on('dialog', (d) => {
+      dialogs.push(d.message());
+      void d.accept();
+    });
+    try {
+      await ((await page.$('#sidebar-import-file')) as ElementHandle<HTMLInputElement>).uploadFile(file);
+      await eventually(async () => dialogs.length, (n) => n > 0);
+    } finally {
+      await page.close();
+      fs.rmSync(path.dirname(file), { recursive: true, force: true });
+    }
+    return dialogs;
+  };
+  const storedFor = (host: string) => worker.evaluate((h) => chrome.storage.local.get(`logs:${h}`).then((r) => r[`logs:${h}`]), host);
+  afterEach(() => worker.evaluate(() => chrome.storage.local.remove(['logs:legacy.example.gov', 'logs:fresh.example.gov'])));
+
+  it('imports a file in the original extension export format (a plain array of rows)', async () => {
+    // exactly the row shape ../nacho-request writes, incl. a third-party row it also logged
+    const rows = [
+      { url: 'https://legacy.example.gov/api/views/abcd-1234/rows.csv', method: 'GET', status: 404, ts: 1760000000000, requestId: 'old-1', domain: 'legacy.example.gov', duration: 321, sessionCookie: 'SESS' },
+      { url: 'https://cdn.thirdparty.com/lib.js', method: 'GET', status: 200, ts: 1760000000001, requestId: null, domain: 'legacy.example.gov', duration: 5, isThirdParty: true },
+    ];
+    const dialogs = await importFile(JSON.stringify(rows));
+    expect(dialogs).toEqual(['Imported 1 log collections successfully!']);
+    const saved = await storedFor('legacy.example.gov');
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ requestId: 'old-1', status: 404, sessionCookie: 'SESS', csrfToken: null, apiVersion: 'v2.0', resourceType: 'data', operation: 'read', format: 'csv', errorCategory: 'client' });
+  });
+
+  it('imports this app\'s own export format', async () => {
+    const entry = { url: 'https://fresh.example.gov/api/views/abcd-1234', method: 'GET', status: 500, ts: 1, requestId: 'new-1', domain: 'fresh.example.gov', duration: 1, sessionCookie: null, csrfToken: null, apiVersion: 'v2.0', resourceType: 'view', operation: 'read', format: 'json', errorCategory: 'server' };
+    const dialogs = await importFile(JSON.stringify({ 'logs:fresh.example.gov': [entry] }));
+    expect(dialogs).toEqual(['Imported 1 log collections successfully!']);
+    expect(await storedFor('fresh.example.gov')).toEqual([entry]);
+  });
+
+  it('refuses a file with no request logs instead of claiming success', async () => {
+    const dialogs = await importFile(JSON.stringify({ theme: 'dark' }));
+    expect(dialogs[0]).toMatch(/^Error importing data: No request logs found/);
   });
 });
 

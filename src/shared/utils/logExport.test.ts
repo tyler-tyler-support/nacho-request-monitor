@@ -96,3 +96,74 @@ describe('exportFilename', () => {
     expect(exportFilename('csv', 'all-hosts', now)).toBe('nacho-logs-all-hosts-20261211-200509.csv');
   });
 });
+
+// #66: the original extension (../nacho-request) exports a plain array of rows for one hostname:
+// { url, method, status, ts, requestId, domain, duration, sessionCookie } plus third-party rows with
+// requestId null and isThirdParty true.
+describe('parseLogsImport with an export from the original extension (#66)', () => {
+  const legacy = (over: Record<string, unknown> = {}) => ({
+    url: 'https://data.example.gov/api/views/abcd-1234/rows.csv',
+    method: 'GET',
+    status: 404,
+    ts: 1_760_000_000_000,
+    requestId: 'legacy-req-1',
+    domain: 'data.example.gov',
+    duration: 321,
+    sessionCookie: 'SESSION',
+    ...over,
+  });
+
+  it('imports the array under logs:<domain> and derives the fields the old format lacked', () => {
+    const parsed = parseLogsImport(JSON.stringify([legacy()]));
+    expect(Object.keys(parsed)).toEqual(['logs:data.example.gov']);
+    expect(parsed['logs:data.example.gov'][0]).toEqual({
+      url: 'https://data.example.gov/api/views/abcd-1234/rows.csv',
+      method: 'GET',
+      status: 404,
+      ts: 1_760_000_000_000,
+      requestId: 'legacy-req-1',
+      domain: 'data.example.gov',
+      duration: 321,
+      sessionCookie: 'SESSION',
+      csrfToken: null,
+      apiVersion: 'v2.0',
+      resourceType: 'data',
+      operation: 'read',
+      format: 'csv',
+      errorCategory: 'client',
+    });
+  });
+
+  it('groups rows by hostname, falling back to the URL host when a row has no domain', () => {
+    const parsed = parseLogsImport(
+      JSON.stringify([legacy(), legacy({ domain: 'b.example.gov', requestId: 'r2' }), legacy({ domain: undefined, url: 'https://c.example.gov/resource/abcd-1234.json', requestId: 'r3' })])
+    );
+    expect(Object.keys(parsed).sort()).toEqual(['logs:b.example.gov', 'logs:c.example.gov', 'logs:data.example.gov']);
+  });
+
+  it('skips third-party rows and rows without a request id', () => {
+    const parsed = parseLogsImport(
+      JSON.stringify([legacy({ requestId: 'keep' }), legacy({ requestId: null, isThirdParty: true }), legacy({ requestId: '' }), legacy({ requestId: 'also-third', isThirdParty: true })])
+    );
+    expect(parsed['logs:data.example.gov'].map((r) => r.requestId)).toEqual(['keep']);
+  });
+
+  it('skips rows that are not usable (no URL, bad timestamp or status) without failing the file', () => {
+    const parsed = parseLogsImport(JSON.stringify([legacy({ requestId: 'ok' }), legacy({ url: undefined }), legacy({ ts: 'yesterday' }), legacy({ status: null }), 'junk', null]));
+    expect(parsed['logs:data.example.gov'].map((r) => r.requestId)).toEqual(['ok']);
+  });
+
+  it('keeps a missing duration as null', () => {
+    const parsed = parseLogsImport(JSON.stringify([legacy({ duration: undefined })]));
+    expect(parsed['logs:data.example.gov'][0].duration).toBeNull();
+  });
+
+  it('keeps the array order (the original stores newest first, like this app)', () => {
+    const parsed = parseLogsImport(JSON.stringify([legacy({ requestId: 'newer', ts: 2 }), legacy({ requestId: 'older', ts: 1 })]));
+    expect(parsed['logs:data.example.gov'].map((r) => r.requestId)).toEqual(['newer', 'older']);
+  });
+
+  it.each([['[]'], ['[{"third":"party"}]'], ['{"theme":"dark"}']])('rejects %s because nothing is importable', (text) => {
+    expect(() => parseLogsImport(text)).toThrow(/no request logs/i);
+  });
+});
