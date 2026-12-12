@@ -1,4 +1,6 @@
 import type { LogEntry } from '../types';
+import { getDomainFromUrl } from './domain';
+import { parseSocrataRequest } from './socrataRequest';
 
 export interface ExportOptions {
   /** Session and CSRF cookie values are sensitive: left out unless explicitly requested. */
@@ -16,15 +18,75 @@ export function buildJsonExport(logsByHost: Record<string, LogEntry[]>, { includ
   return JSON.stringify(out, null, 2);
 }
 
-/** Parses an Import JSON file: only `logs:<hostname>` keys holding arrays are kept. Throws on anything else. */
+const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']);
+
+/**
+ * One row of an export written by the original extension (`popup/popup.js`): a plain array of rows with fewer
+ * fields than LogEntry, including third-party requests. Anything that cannot be turned into a LogEntry is skipped.
+ */
+function fromLegacyRow(row: unknown): { domain: string; entry: LogEntry } | null {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return null;
+  const r = row as Record<string, unknown>;
+  if (r.isThirdParty === true) return null; // third-party rows are not Socrata requests
+  if (r.requestId === null || r.requestId === undefined || r.requestId === '') return null;
+  if (typeof r.url !== 'string' || r.url === '') return null;
+  const method = typeof r.method === 'string' ? r.method.toUpperCase() : '';
+  if (!METHODS.has(method)) return null;
+  if (typeof r.status !== 'number' || !Number.isFinite(r.status)) return null;
+  if (typeof r.ts !== 'number' || !Number.isFinite(r.ts)) return null;
+  const host = typeof r.domain === 'string' && r.domain !== '' ? r.domain : getDomainFromUrl(r.url);
+  if (host === '') return null;
+
+  const parsed = parseSocrataRequest(r.url, method, r.status);
+  return {
+    domain: host,
+    entry: {
+      url: r.url,
+      method: method as LogEntry['method'],
+      status: r.status,
+      ts: r.ts,
+      requestId: String(r.requestId),
+      domain: host,
+      duration: typeof r.duration === 'number' ? r.duration : null,
+      sessionCookie: typeof r.sessionCookie === 'string' ? r.sessionCookie : null,
+      csrfToken: null, // the original extension never stored one
+      apiVersion: parsed.apiVersion,
+      resourceType: parsed.resourceType,
+      operation: parsed.operation,
+      format: parsed.format,
+      errorCategory: parsed.errorCategory,
+    },
+  };
+}
+
+/**
+ * Parses an Import JSON file. Two shapes are accepted:
+ * - this app's export, `{ "logs:<hostname>": LogEntry[] }`;
+ * - the original extension's export, a plain array of rows, grouped here by `domain` (or the URL hostname).
+ * Throws when the file is neither, or when it holds nothing importable, so the caller never reports a 0 import.
+ */
 export function parseLogsImport(text: string): Record<string, LogEntry[]> {
   const data: unknown = JSON.parse(text);
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('Expected a JSON object with "logs:<hostname>" keys');
-  }
   const result: Record<string, LogEntry[]> = {};
-  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-    if (key.startsWith('logs:') && Array.isArray(value)) result[key] = value as LogEntry[];
+
+  if (Array.isArray(data)) {
+    for (const row of data) {
+      const parsed = fromLegacyRow(row);
+      if (!parsed) continue;
+      const key = `logs:${parsed.domain}`;
+      (result[key] ??= []).push(parsed.entry);
+    }
+  } else {
+    if (data === null || typeof data !== 'object') {
+      throw new Error('Expected an array of log rows or a JSON object with "logs:<hostname>" keys');
+    }
+    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+      if (key.startsWith('logs:') && Array.isArray(value)) result[key] = value as LogEntry[];
+    }
+  }
+
+  if (Object.keys(result).length === 0) {
+    throw new Error('Nothing importable in this file: expected this app\'s export or one from the original extension');
   }
   return result;
 }

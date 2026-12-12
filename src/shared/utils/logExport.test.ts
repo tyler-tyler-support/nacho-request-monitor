@@ -48,8 +48,89 @@ describe('parseLogsImport', () => {
     expect(Object.keys(parsed)).toEqual(['logs:a']);
   });
 
-  it.each(['not json', '[1,2]', 'null', '"text"'])('rejects %s', (text) => {
+  it.each(['not json', 'null', '"text"'])('rejects %s', (text) => {
     expect(() => parseLogsImport(text)).toThrow();
+  });
+
+  it('throws when the file holds nothing importable', () => {
+    expect(() => parseLogsImport(JSON.stringify({ theme: 'dark' }))).toThrow(/nothing importable/i);
+    expect(() => parseLogsImport('[]')).toThrow(/nothing importable/i);
+  });
+});
+
+// Rows written by the original extension (`popup/popup.js`): fewer fields, third-party rows included.
+const legacyRow = (over: Record<string, unknown> = {}) => ({
+  url: 'https://demo.data.socrata.com/api/views/abcd-1234/rows.json',
+  method: 'GET',
+  status: 500,
+  ts: Date.UTC(2026, 11, 11, 20, 0, 0),
+  requestId: 'req-legacy-1',
+  domain: 'demo.data.socrata.com',
+  duration: 240,
+  sessionCookie: 'SESSION-SECRET',
+  ...over,
+});
+
+describe('parseLogsImport of an original-extension export', () => {
+  it('accepts the legacy array and groups rows under `logs:<domain>`', () => {
+    const parsed = parseLogsImport(
+      JSON.stringify([
+        legacyRow(),
+        legacyRow({ requestId: 'req-legacy-2', domain: 'other.example.gov', url: 'https://other.example.gov/api/v3/views/x/query.json', method: 'POST', status: 200 }),
+      ])
+    );
+
+    expect(Object.keys(parsed).sort()).toEqual(['logs:demo.data.socrata.com', 'logs:other.example.gov']);
+    expect(parsed['logs:demo.data.socrata.com']).toHaveLength(1);
+  });
+
+  it('derives the missing classification fields from url, method and status', () => {
+    const [row] = parseLogsImport(JSON.stringify([legacyRow()]))['logs:demo.data.socrata.com'];
+
+    expect(row).toEqual({
+      url: 'https://demo.data.socrata.com/api/views/abcd-1234/rows.json',
+      method: 'GET',
+      status: 500,
+      ts: Date.UTC(2026, 11, 11, 20, 0, 0),
+      requestId: 'req-legacy-1',
+      domain: 'demo.data.socrata.com',
+      duration: 240,
+      sessionCookie: 'SESSION-SECRET',
+      csrfToken: null,
+      apiVersion: 'v2.0',
+      resourceType: 'data',
+      operation: 'read',
+      format: 'json',
+      errorCategory: 'server',
+    });
+  });
+
+  it('falls back to the URL hostname when the row has no domain', () => {
+    const parsed = parseLogsImport(JSON.stringify([legacyRow({ domain: undefined })]));
+    expect(Object.keys(parsed)).toEqual(['logs:demo.data.socrata.com']);
+  });
+
+  it('skips third-party rows, rows without a request id and invalid rows', () => {
+    const parsed = parseLogsImport(
+      JSON.stringify([
+        legacyRow(),
+        legacyRow({ requestId: 'third', isThirdParty: true }),
+        legacyRow({ requestId: null }),
+        legacyRow({ requestId: 'no-url', url: undefined }),
+        legacyRow({ requestId: 'bad-method', method: 'OPTIONS' }),
+        legacyRow({ requestId: 'bad-ts', ts: 'yesterday' }),
+        'not a row',
+        null,
+      ])
+    );
+
+    expect(parsed['logs:demo.data.socrata.com'].map((r) => r.requestId)).toEqual(['req-legacy-1']);
+  });
+
+  it('throws when every row is third-party or invalid', () => {
+    expect(() => parseLogsImport(JSON.stringify([legacyRow({ isThirdParty: true }), legacyRow({ requestId: null })]))).toThrow(
+      /nothing importable/i
+    );
   });
 });
 
