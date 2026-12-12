@@ -1,7 +1,8 @@
 /**
- * Regenerates the extension icons in src/assets (16, 32, 48, 128 px) from one vector design,
+ * Regenerates the extension icons in src/assets (16, 32, 48, 128 px) from the project artwork,
  * using system Chrome via puppeteer-core:  node scripts/generate-icons.js
- * The mark matches the sidebar logo: a dark rounded square with a white "NR".
+ * The artwork (scripts/icon-source.png, 512x512) is the nacho chip with a magnifying glass from the
+ * original extension (../nacho-request/icons/nacho-requests.png), scaled down.
  */
 const fs = require('fs');
 const path = require('path');
@@ -10,14 +11,7 @@ const { findChrome } = require('./find-chrome');
 
 const SIZES = [16, 32, 48, 128];
 const OUT = path.resolve(__dirname, '../src/assets');
-
-const svg = (size) => `
-<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="28" fill="#111827"/>
-  <text x="64" y="64" text-anchor="middle" dominant-baseline="central"
-        font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="68" fill="#ffffff"
-        letter-spacing="-2">NR</text>
-</svg>`;
+const SOURCE = path.resolve(__dirname, 'icon-source.png');
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -26,22 +20,35 @@ const svg = (size) => `
     const page = await browser.newPage();
     for (const size of SIZES) {
       const dataUrl = await page.evaluate(
-        (markup, n) =>
+        (b64, n) =>
           new Promise((resolve, reject) => {
             const img = new Image();
             img.onload = () => {
+              // Halve repeatedly (smooth at each step) until the target size: better quality than one big jump.
+              let current = img;
+              let width = img.width;
+              while (width / 2 > n) {
+                width = Math.round(width / 2);
+                const step = document.createElement('canvas');
+                step.width = width;
+                step.height = width;
+                const sctx = step.getContext('2d');
+                sctx.imageSmoothingQuality = 'high';
+                sctx.drawImage(current, 0, 0, width, width);
+                current = step;
+              }
               const canvas = document.createElement('canvas');
               canvas.width = n;
               canvas.height = n;
               const ctx = canvas.getContext('2d');
               ctx.imageSmoothingQuality = 'high';
-              ctx.drawImage(img, 0, 0, n, n);
+              ctx.drawImage(current, 0, 0, n, n);
               resolve(canvas.toDataURL('image/png'));
             };
             img.onerror = reject;
-            img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+            img.src = `data:image/png;base64,${b64}`;
           }),
-        svg(size),
+        fs.readFileSync(SOURCE).toString('base64'),
         size
       );
       const file = path.join(OUT, `icon-${size}.png`);

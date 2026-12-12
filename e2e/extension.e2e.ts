@@ -106,6 +106,26 @@ describe('extension icons (#19)', () => {
     }, size);
     expect(result).toMatchObject({ declared: `assets/icon-${size}.png`, ok: true, type: 'image/png', width: size, height: size });
   });
+
+  // #67: the icon is the original nacho-chip artwork, whose chip body is yellow (the old placeholder was a dark square)
+  it.each([16, 32, 48, 128])('shows the yellow nacho chip in the %ipx icon', async (size) => {
+    const [r, g, b] = await worker.evaluate(async (n) => {
+      const bitmap = await createImageBitmap(await (await fetch(chrome.runtime.getURL(`assets/icon-${n}.png`))).blob());
+      const canvas = new OffscreenCanvas(n, n);
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      // a patch inside the chip's body (left of centre, lower half)
+      const px = Math.max(1, Math.round(n * 0.08));
+      const d = ctx.getImageData(Math.round(n * 0.3), Math.round(n * 0.62), px, px).data;
+      let sr = 0, sg = 0, sb = 0;
+      for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
+      const count = d.length / 4;
+      return [sr / count, sg / count, sb / count];
+    }, size);
+    expect(r).toBeGreaterThan(200);
+    expect(g).toBeGreaterThan(150);
+    expect(b).toBeLessThan(140);
+  });
 });
 
 describe('popup (800px)', () => {
