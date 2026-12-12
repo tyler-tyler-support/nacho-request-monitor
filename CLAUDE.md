@@ -66,6 +66,7 @@ npm run test:coverage
 npm run type-check    # tsc --noEmit
 npm run lint          # correctness-focused ESLint (no style rules); 0 errors required, CI runs it
 npm run test:e2e      # builds dist/ and smoke-tests it in real Chrome (puppeteer-core, e2e/)
+npm run icons         # regenerate src/assets/icon-{16,32,48,128}.png (scripts/generate-icons.js, uses system Chrome)
 ```
 
 Debugging the service worker and popup works the same as any MV3 extension: `chrome://extensions/` → "service worker" link for the background console; right-click the popup → Inspect for the popup console.

@@ -15,7 +15,8 @@
     "lint": "eslint src e2e --ext .ts,.tsx",
     "lint:fix": "eslint src e2e --ext .ts,.tsx --fix",
     "type-check": "tsc --noEmit",
-    "test:e2e": "npm run build:ext && jest --config jest.e2e.config.js"
+    "test:e2e": "npm run build:ext && jest --config jest.e2e.config.js",
+    "icons": "node scripts/generate-icons.js"
   },
   "dependencies": {
     "@microlink/react-json-view": "^1.31.28",

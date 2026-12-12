@@ -90,6 +90,19 @@ describe('extension service worker', () => {
   });
 });
 
+describe('extension icons (#19)', () => {
+  it.each([16, 32, 48, 128])('serves a real %ipx PNG declared in the manifest', async (size) => {
+    const result = await worker.evaluate(async (n) => {
+      const declared = chrome.runtime.getManifest().icons?.[n as 16];
+      if (!declared) return { declared: null };
+      const res = await fetch(chrome.runtime.getURL(declared));
+      const bitmap = await createImageBitmap(await res.blob());
+      return { declared, ok: res.ok, type: res.headers.get('content-type'), width: bitmap.width, height: bitmap.height };
+    }, size);
+    expect(result).toMatchObject({ declared: `assets/icon-${size}.png`, ok: true, type: 'image/png', width: size, height: size });
+  });
+});
+
 describe('popup (800px)', () => {
   let page: Page;
   let issues: Issues;
