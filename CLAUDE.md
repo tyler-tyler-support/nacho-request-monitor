@@ -24,7 +24,6 @@ Nacho Request Monitor (MVP Refactor) is a Chrome Extension (Manifest V3) that ca
 - Badge counter (unseen-error count on the extension icon)
 - Sumo Logic integration (credentials UI, proxy server, log deep-link)
 - Calendar and Automate tabs — present in the sidebar/nav but render literal "Coming soon" placeholders in `src/popup/App.tsx`
-- `RequestTable.tsx` exists in `src/popup/components/` but is dead code — `RequestsView.tsx` reimplements the table inline and is what's actually rendered
 
 **New in this repo, no equivalent in the original:**
 - `SocrataCaseService` — fetches case data directly from the `informatics.data.socrata.com` SODA API (no page-scraping required). Toggled from the in-popup Settings tab, refreshed via a `chrome.alarms` job.
