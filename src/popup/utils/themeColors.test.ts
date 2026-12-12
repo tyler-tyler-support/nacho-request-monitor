@@ -13,6 +13,16 @@ describe('hsl helpers', () => {
     expect(desaturate('hsl(220 10% 50%)', 30)).toBe('hsl(220 0% 50%)');
   });
 
+  it('accepts decimal values and keeps their precision (#71)', () => {
+    expect(lighten('hsl(240 10% 3.9%)', 10)).toBe('hsl(240 10% 13.9%)');
+    expect(darken('hsl(240.5 10.5% 50.5%)', 0.5)).toBe('hsl(240.5 10.5% 50%)');
+    expect(desaturate('hsl(240 10.5% 3.9%)', 0.5)).toBe('hsl(240 10% 3.9%)');
+  });
+
+  it('does not emit float noise such as 0.30000000000000004', () => {
+    expect(lighten('hsl(10 20% 0.2%)', 0.1)).toBe('hsl(10 20% 0.3%)');
+  });
+
   it('rejects colors that are not in "hsl(h s% l%)" form', () => {
     expect(() => lighten('#336699', 5)).toThrow(/Invalid HSL/);
     expect(() => darken('red', 5)).toThrow(/Invalid HSL/);

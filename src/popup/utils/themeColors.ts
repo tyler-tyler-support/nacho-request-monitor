@@ -12,20 +12,23 @@ interface HSL {
  * Parse HSL string to object
  */
 function parseHSL(hsl: string): HSL {
-  const match = hsl.match(/hsl\((\d+)\s+(\d+)%\s+(\d+)%\)/);
+  const match = hsl.match(/hsl\(\s*(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%\s*\)/);
   if (!match) throw new Error(`Invalid HSL: ${hsl}`);
   return {
-    h: parseInt(match[1]),
-    s: parseInt(match[2]),
-    l: parseInt(match[3]),
+    h: parseFloat(match[1]),
+    s: parseFloat(match[2]),
+    l: parseFloat(match[3]),
   };
 }
+
+// Keep up to 2 decimals and drop float noise (0.1 + 0.2 -> 0.3, not 0.30000000000000004).
+const round = (n: number): number => Math.round(n * 100) / 100;
 
 /**
  * Convert HSL object back to string
  */
 function hslToString(hsl: HSL): string {
-  return `hsl(${hsl.h} ${hsl.s}% ${hsl.l}%)`;
+  return `hsl(${round(hsl.h)} ${round(hsl.s)}% ${round(hsl.l)}%)`;
 }
 
 /**
