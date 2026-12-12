@@ -1,6 +1,8 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { Dashboard } from './Dashboard';
 import type { SocrataCase } from '@shared/types/socrata';
+import type { CaseData } from '@shared/types/cases';
+import type { ZendeskTicket } from '@shared/types/zendesk';
 
 const mockGet = jest.fn();
 const mockAddListener = jest.fn();
@@ -114,5 +116,67 @@ describe('Dashboard date range filtering', () => {
 
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.queryByText('Bob')).not.toBeInTheDocument();
+  });
+});
+
+describe('Dashboard sources (#15)', () => {
+  const dynamicsCase = (over: Partial<CaseData> = {}): CaseData => ({
+    caseId: 'crm-only', title: 'Scraped', status: 'Active', priority: null, modifiedBy: null, product: null, createdOn: null,
+    createdOnTimestamp: Date.now() - 2 * DAY_MS, url: '#', lastScraped: Date.now(), assignedTo: 'Dana', ...over,
+  });
+  const ticket = (over: Partial<ZendeskTicket> = {}): ZendeskTicket => ({
+    ticketId: '900', subject: 'Z', status: 'open', requester: 'Pat', organization: null, assignee: 'Zed', requested: '',
+    requestedTimestamp: Date.now() - 3 * DAY_MS, url: '#', lastScraped: Date.now(), ...over,
+  });
+  const openCases = () => Number(screen.getByText('Open Cases', { selector: 'div' }).nextElementSibling?.textContent);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGet.mockResolvedValue({
+      socrataCaseList: [recentOpenCase],
+      dynamicsCaseList: [dynamicsCase()],
+      zendeskTicketList: [ticket(), ticket({ ticketId: '901', status: 'solved' })],
+    });
+  });
+
+  it('counts open cases from the feed, scraped CRM cases and open Zendesk tickets (solved tickets are closed)', async () => {
+    render(<Dashboard />);
+    // 1 feed case + 1 scraped-only CRM case + 1 open ticket (the solved one is closed)
+    await waitFor(() => expect(openCases()).toBe(3));
+  });
+
+  it('counts a case that is in both the feed and the CRM scrape once', async () => {
+    mockGet.mockResolvedValue({
+      socrataCaseList: [recentOpenCase],
+      dynamicsCaseList: [dynamicsCase({ caseId: 'recent-open' })],
+      zendeskTicketList: [],
+    });
+    render(<Dashboard />);
+    await waitFor(() => expect(openCases()).toBe(1));
+  });
+
+  it('shows data even when the Socrata feed is off (no socrataCaseList)', async () => {
+    mockGet.mockResolvedValue({ dynamicsCaseList: [dynamicsCase()], zendeskTicketList: [ticket()] });
+    render(<Dashboard />);
+    await waitFor(() => expect(openCases()).toBe(2));
+  });
+
+  it('lets each source be switched off with the source chips', async () => {
+    render(<Dashboard />);
+    await waitFor(() => expect(openCases()).toBe(3));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Zendesk/ }));
+    await waitFor(() => expect(openCases()).toBe(2));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Zendesk/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^CRM/ }));
+    await waitFor(() => expect(openCases()).toBe(1));
+  });
+
+  it('lists assignees from every source in the Case Management tiles', async () => {
+    render(<Dashboard />);
+    await waitFor(() => expect(screen.getByText('Zed')).toBeInTheDocument());
+    expect(screen.getByText('Dana')).toBeInTheDocument();
+    expect(screen.getByText('Alice')).toBeInTheDocument();
   });
 });

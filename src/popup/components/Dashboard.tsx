@@ -1,8 +1,12 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import type { SocrataCase } from '@shared/types/socrata';
+import type { CaseData } from '@shared/types/cases';
+import type { ZendeskTicket } from '@shared/types/zendesk';
+import { buildDashboardCases, isClosedStatus, type DashboardSource } from '@shared/utils/dashboardCases';
 import { Card } from './ui/Card';
 import { TextField } from './ui/TextField';
 import { SelectField } from './ui/SelectField';
+import { Button } from './ui/Button';
 import {
   Bar,
   BarChart,
@@ -52,22 +56,27 @@ const matchCrmOpenCount = (
 
 export const Dashboard: React.FC = () => {
   const [socrataCases, setSocrataCases] = useState<SocrataCase[]>([]);
+  const [dynamicsCases, setDynamicsCases] = useState<CaseData[]>([]);
+  const [zendeskTickets, setZendeskTickets] = useState<ZendeskTicket[]>([]);
+  const [shownSources, setShownSources] = useState<Record<DashboardSource, boolean>>({ crm: true, zendesk: true });
   const [timeValue, setTimeValue] = useState(3);
   const [timeUnit, setTimeUnit] = useState<TimeUnit>('month');
   const [dynamicsOpenCaseCounts, setDynamicsOpenCaseCounts] = useState<DynamicsOpenCaseCounts | null>(null);
 
-  // Load case data (Socrata only)
+  // Load case data from every source: the Socrata feed, CRM pages scraped by the content script, Zendesk views
   useEffect(() => {
     const loadCaseData = async () => {
-      const result = await chrome.storage.local.get(['socrataCaseList']);
+      const result = await chrome.storage.local.get(['socrataCaseList', 'dynamicsCaseList', 'zendeskTicketList']);
       setSocrataCases(result.socrataCaseList || []);
+      setDynamicsCases(result.dynamicsCaseList || []);
+      setZendeskTickets(result.zendeskTicketList || []);
     };
 
     loadCaseData();
 
     // Listen for storage changes
     const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }) => {
-      if (changes.socrataCaseList) {
+      if (changes.socrataCaseList || changes.dynamicsCaseList || changes.zendeskTicketList) {
         loadCaseData();
       }
     };
@@ -112,17 +121,30 @@ export const Dashboard: React.FC = () => {
     }
   }, [timeValue, timeUnit]);
 
-  // Cases within the selected date range (Socrata only) — drives all metrics/charts below
-  const filteredCases = useMemo(() => {
+  // Cases and tickets from every source within the selected date range
+  const rangeCases = useMemo(() => {
     const startDate = Date.now() - timeRangeMs;
-    return socrataCases.filter((c) => c.createdTimestamp && c.createdTimestamp >= startDate);
-  }, [socrataCases, timeRangeMs]);
+    return buildDashboardCases({ socrata: socrataCases, dynamics: dynamicsCases, zendesk: zendeskTickets }).filter(
+      (c) => c.createdTimestamp && c.createdTimestamp >= startDate,
+    );
+  }, [socrataCases, dynamicsCases, zendeskTickets, timeRangeMs]);
 
-  // Cases by date with open/closed status and assignee breakdown (Socrata only)
+  const openBySource = useMemo(
+    () => ({
+      crm: rangeCases.filter((c) => c.source === 'crm' && !isClosedStatus(c.source, c.status)).length,
+      zendesk: rangeCases.filter((c) => c.source === 'zendesk' && !isClosedStatus(c.source, c.status)).length,
+    }),
+    [rangeCases],
+  );
+
+  // The same, limited to the sources switched on with the chips — drives all metrics/charts below
+  const filteredCases = useMemo(() => rangeCases.filter((c) => shownSources[c.source]), [rangeCases, shownSources]);
+
+  // Cases by date with open/closed status and assignee breakdown
   const casesByDate = useMemo(() => {
     const allCases = filteredCases.map((c) => ({
       date: c.createdTimestamp,
-      isClosed: c.status?.toLowerCase() === 'closed',
+      isClosed: isClosedStatus(c.source, c.status),
       assignee: c.assignee || 'Unassigned',
     }));
 
@@ -158,34 +180,39 @@ export const Dashboard: React.FC = () => {
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [filteredCases]);
 
-  const totalOpenCases = filteredCases.filter(c => c.status?.toLowerCase() !== 'closed').length;
+  const totalOpenCases = filteredCases.filter(c => !isClosedStatus(c.source, c.status)).length;
 
-  // Most recent case creation timestamp within the selected range (Socrata only)
+  // Most recent case creation timestamp within the selected range
   const lastDataReceived = useMemo(() => {
     const allTimestamps = filteredCases.map(c => c.createdTimestamp || 0).filter(t => t > 0);
     if (allTimestamps.length === 0) return null;
     return Math.max(...allTimestamps);
   }, [filteredCases]);
 
-  // Open cases by assignee with color coding (Socrata only)
+  // Open cases by assignee with color coding
   const openCasesByAssignee = useMemo(() => {
-    const assigneeCounts: Record<string, number> = {};
+    const crmCounts: Record<string, number> = {};
+    const zendeskCounts: Record<string, number> = {};
 
-    // Socrata cases only
     filteredCases.forEach(c => {
-      if (c.status?.toLowerCase() !== 'closed') {
+      if (!isClosedStatus(c.source, c.status)) {
         const assignee = c.assignee || 'Unassigned';
-        assigneeCounts[assignee] = (assigneeCounts[assignee] || 0) + 1;
+        const bucket = c.source === 'crm' ? crmCounts : zendeskCounts;
+        bucket[assignee] = (bucket[assignee] || 0) + 1;
       }
     });
 
-    const filtered = Object.entries(assigneeCounts)
-      .map(([assignee, count]) => {
-        const crmCount = matchCrmOpenCount(assignee, dynamicsOpenCaseCounts?.counts ?? null);
+    const assignees = Array.from(new Set([...Object.keys(crmCounts), ...Object.keys(zendeskCounts)]));
+
+    const filtered = assignees
+      .map((assignee) => {
+        // The live per-agent count scraped from the CRM dashboard replaces only the CRM part of the total
+        const live = shownSources.crm ? matchCrmOpenCount(assignee, dynamicsOpenCaseCounts?.counts ?? null) : null;
+        const crmPart = live !== null ? live : crmCounts[assignee] || 0;
         return {
           assignee,
-          count: crmCount !== null ? crmCount : count,
-          isLive: crmCount !== null,
+          count: crmPart + (zendeskCounts[assignee] || 0),
+          isLive: live !== null,
         };
       })
       .filter(({ assignee }) => !['Kira', 'Liz'].some(name => assignee.includes(name)))
@@ -206,7 +233,7 @@ export const Dashboard: React.FC = () => {
 
       return { ...item, color, bgColor };
     });
-  }, [filteredCases, dynamicsOpenCaseCounts]);
+  }, [filteredCases, dynamicsOpenCaseCounts, shownSources.crm]);
 
   // Calculate totals for the time range
   const rangeOpen = casesByDate.reduce((sum, d) => sum + d.open, 0);
@@ -236,7 +263,7 @@ export const Dashboard: React.FC = () => {
     return name.toLowerCase().replace(/[^a-z0-9]/g, '-');
   };
 
-  // Status distribution data (Socrata only)
+  // Status distribution data
   const statusData = useMemo(() => {
     const statusCounts: Record<string, number> = {};
 
@@ -265,10 +292,10 @@ export const Dashboard: React.FC = () => {
     return config;
   }, [statusData]);
 
-  // Case status breakdown (Socrata only)
+  // Case status breakdown
   const caseStatusData = useMemo(() => {
-    const openCount = filteredCases.filter(c => c.status?.toLowerCase() !== 'closed').length;
-    const closedCount = filteredCases.filter(c => c.status?.toLowerCase() === 'closed').length;
+    const openCount = filteredCases.filter(c => !isClosedStatus(c.source, c.status)).length;
+    const closedCount = filteredCases.filter(c => isClosedStatus(c.source, c.status)).length;
 
     return [
       {
@@ -327,6 +354,23 @@ export const Dashboard: React.FC = () => {
             <option value="month">Month{timeValue > 1 ? 's' : ''}</option>
           </SelectField>
         </div>
+        </div>
+        <div className="flex items-center gap-2 mt-3">
+          <span className="text-sm text-muted-foreground">Show:</span>
+          <Button
+            size="sm"
+            variant={shownSources.crm ? 'default' : 'outline'}
+            onClick={() => setShownSources((prev) => ({ ...prev, crm: !prev.crm }))}
+          >
+            CRM ({openBySource.crm})
+          </Button>
+          <Button
+            size="sm"
+            variant={shownSources.zendesk ? 'default' : 'outline'}
+            onClick={() => setShownSources((prev) => ({ ...prev, zendesk: !prev.zendesk }))}
+          >
+            Zendesk ({openBySource.zendesk})
+          </Button>
         </div>
       </Card>
 

@@ -128,7 +128,7 @@ Content scripts write `dynamicsCaseList` / `zendeskTicketList` straight to `chro
 ### Popup — `src/popup/`
 React 18 + Redux Toolkit. `App.tsx` owns tab state (`dashboard | requests | api | tools | cases | calendar | automate | settings`) and renders the sidebar (labelled in fullscreen/tab mode, compact icon-only in the 800px popup) plus the active tab's component:
 
-- **Dashboard** (`Dashboard.tsx`) — Recharts-based stats/trends, currently driven off `socrataCaseList` only
+- **Dashboard** (`Dashboard.tsx`) — Recharts-based stats/trends over all three sources (`socrataCaseList`, scraped `dynamicsCaseList`, `zendeskTicketList`), unified and de-duplicated by `buildDashboardCases()` in `src/shared/utils/dashboardCases.ts`, with CRM/Zendesk source chips
 - **Requests** (`RequestsView.tsx` + `FilterPanel.tsx`) — the ported core feature; Redux-backed filtering/sorting via `logsSlice.ts`
 - **API** (`ApiExplorer.tsx`, `ApiTroubleshooting.tsx`, `JsonViewer.tsx`) — ad-hoc request tool + pre-configured internal API calls
 - **Tools** (`Tools.tsx`) — DCAT-US validator and dataset lister utilities
