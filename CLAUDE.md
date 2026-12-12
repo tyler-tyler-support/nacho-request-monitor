@@ -16,11 +16,10 @@ Nacho Request Monitor (MVP Refactor) is a Chrome Extension (Manifest V3) that ca
 | Structure | Flat `popup/`, `options/`, `content-scripts/` | Modular `src/{background,popup,shared}` with a storage abstraction layer |
 | Status | Feature-complete, shipped | Partial port + some new/replacement functionality (see below) |
 
-**Ported and working here:** request capture/filtering, popup Requests table with sorting/filtering, duration + timeline graphs, cookie/CSRF footer, KB auto-signin content script, Dynamics CRM case scraping content script, Zendesk ticket scraping content script, system status indicator, JSON import.
+**Ported and working here:** request capture/filtering, popup Requests table with sorting/filtering, duration + timeline graphs, cookie/CSRF footer, KB auto-signin content script, Dynamics CRM case scraping content script, Zendesk ticket scraping content script, system status indicator, JSON import, and export to JSON/CSV (`ExportDialog.tsx`, `src/shared/utils/logExport.ts`; the JSON is re-importable and cookie values are left out unless asked).
 
 **Not yet ported from the original — do not assume these exist:**
 - A dedicated options page (the original has `options/options.html`; here retention and the denylist are edited in the popup's Settings tab, `CaptureSettings.tsx`, and there is no `options_ui`)
-- Export to JSON/CSV
 - Badge counter (unseen-error count on the extension icon)
 - Sumo Logic integration (credentials UI, proxy server, log deep-link)
 - Calendar and Automate tabs — present in the sidebar/nav but render literal "Coming soon" placeholders in `src/popup/App.tsx`

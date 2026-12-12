@@ -11,6 +11,7 @@ import {
   Upload,
   Map,
 } from 'lucide-react';
+import { parseLogsImport } from '@shared/utils/logExport';
 import { CookieFooter } from './CookieFooter';
 import { StatusMonitor } from './StatusMonitor';
 import { Button } from './ui/Button';
@@ -127,13 +128,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, compac
     setImporting(true);
     try {
       const text = await file.text();
-      const data = JSON.parse(text);
+      // Only `logs:<hostname>` arrays are accepted (same shape the log export writes).
+      const data = parseLogsImport(text);
 
-      // Import all logs into chrome storage
-      for (const key in data) {
-        if (key.startsWith('logs:')) {
-          await chrome.storage.local.set({ [key]: data[key] });
-        }
+      for (const [key, value] of Object.entries(data)) {
+        await chrome.storage.local.set({ [key]: value });
       }
 
       alert(`Imported ${Object.keys(data).length} log collections successfully!`);

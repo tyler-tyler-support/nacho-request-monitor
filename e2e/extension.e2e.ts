@@ -171,6 +171,38 @@ describe('capture settings persist in real extension storage (#11)', () => {
   });
 });
 
+describe('log export in the real extension (#12)', () => {
+  it('exports stored logs as importable JSON without cookie values', async () => {
+    const { page, issues } = await openPopup(800);
+    try {
+      await clickTab(page, 'requests');
+      // capture the Blob the page hands to the download link (headless Chrome won't save files)
+      await page.evaluate(() => {
+        const w = window as unknown as { __blobs: Blob[] };
+        w.__blobs = [];
+        const original = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = (b: Blob | MediaSource) => {
+          w.__blobs.push(b as Blob);
+          return original(b);
+        };
+      });
+      await page.evaluate(() => (document.querySelector('button[aria-label="Export logs"]') as HTMLElement).click());
+      await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Export'));
+      await page.evaluate(() => {
+        [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!.click();
+      });
+      await page.waitForFunction(() => (window as unknown as { __blobs: Blob[] }).__blobs.length > 0);
+      const text = await page.evaluate(() => (window as unknown as { __blobs: Blob[] }).__blobs[0].text());
+      const data = JSON.parse(text);
+      expect(Object.keys(data)).toContain('logs:demo.data.socrata.com');
+      expect(data['logs:demo.data.socrata.com'][0]).toMatchObject({ requestId: 'r1', sessionCookie: null, csrfToken: null });
+      expect(issues.list).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  });
+});
+
 describe('full-tab layout (1400px)', () => {
   it('shows the labelled sidebar and no horizontal overflow on every tab', async () => {
     const { page, issues } = await openPopup(1400);

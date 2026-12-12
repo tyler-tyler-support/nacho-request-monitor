@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Copy, RotateCcw, Trash2 } from 'lucide-react';
+import { Copy, Download, RotateCcw, Trash2 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import {
   setSortConfig,
@@ -17,6 +17,7 @@ import { IconButton } from './ui/IconButton';
 import { SelectField } from './ui/SelectField';
 import { Card } from './ui/Card';
 import { FilterPanel } from './FilterPanel';
+import { ExportDialog } from './ExportDialog';
 import { RequestDurationGraph } from './RequestDurationGraph';
 import type { LogEntry, SortColumn } from '@shared/types';
 import { formatLocalDateTime, formatDuration } from '@shared/utils/formatters';
@@ -38,6 +39,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
   const [requestType, setRequestType] = useState<RequestType>('errors');
   const [groupBy, setGroupBy] = useState<GroupBy>('none');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
 
   // Filter logs by request type AND Redux filters
   const filteredLogs = useMemo(() => {
@@ -196,6 +198,9 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
           </SelectField>
 
           {/* Restore Button */}
+          <IconButton label="Export logs" variant="outlined" onClick={() => setExportOpen(true)}>
+            <Download size={14} />
+          </IconButton>
           <IconButton label="Restore Logs (24h)" variant="outlined" onClick={handleRestoreLogs}>
             <RotateCcw size={14} />
           </IconButton>
@@ -332,6 +337,8 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
           ))}
         </div>
       )}
+
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} domain={currentDomain} logs={logs} />
     </div>
   );
 };
