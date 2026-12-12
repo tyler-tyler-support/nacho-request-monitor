@@ -73,7 +73,9 @@ Debugging the service worker and popup works the same as any MV3 extension: `chr
 
 ### Chrome DevTools MCP
 
-Use the `chrome-devtools` MCP server to drive Chrome for reload/verification instead of asking the user to click through `chrome://extensions/` manually. It has one setup gotcha that will silently break extension work if missed:
+**The MCP cannot load or inspect this extension.** It refuses `chrome://` URLs (so no `chrome://extensions/` reload) and, in practice, never loaded the unpacked `dist/` even with the flag below. Use it for the web demo (`dist-web/index.html`, see above). To verify the **real** extension (popup at 800px, service worker, CSP, console errors), use `npm run test:e2e` (`e2e/`, `puppeteer-core` driving system Chrome with `enableExtensions`), or Chrome DevTools Protocol `Extensions.loadUnpacked` with `--enable-unsafe-extension-debugging`; Chrome 137+ ignores `--load-extension`. Keep `puppeteer-core` on **24.x**: 25+ is ESM-only and Jest (CommonJS) can't load it. Known, tracked console noise is allow-listed in `e2e/browser.ts` (remove the entry when its issue is fixed).
+
+The MCP has one setup gotcha that will silently break browser work if missed:
 
 - **`--disable-extensions` is on by default.** The MCP server launches Chrome with this flag for isolation, which means an unpacked extension will not load at all through it until overridden. Fix: add `--ignoreDefaultChromeArg=--disable-extensions` to the server's args in `~/.claude/mcp.json`:
   ```json
