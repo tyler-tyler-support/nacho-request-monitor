@@ -597,6 +597,7 @@ export const Cases: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Filter by assignee:</span>
             <SelectField
+              aria-label="Filter by assignee"
               value={filterAssignee}
               onChange={(e) => setFilterAssignee(e.target.value)}
             >
@@ -614,6 +615,7 @@ export const Cases: React.FC = () => {
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Created within:</span>
           <SelectField
+            aria-label="Created within"
             value={dateRangeUnit}
             onChange={(e) => setDateRangeUnit(e.target.value as DateRangeUnit)}
           >
@@ -641,6 +643,7 @@ export const Cases: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">Group by:</span>
               <SelectField
+                aria-label="Group by"
                 value={sortBy}
                 onChange={(e) => handleSortChange(e.target.value as CaseSortBy)}
               >

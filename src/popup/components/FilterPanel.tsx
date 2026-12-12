@@ -56,7 +56,7 @@ export const FilterPanel: React.FC = () => {
     <Card>
       <div className="flex items-center gap-4 flex-wrap">
         {/* Header */}
-        <h3 className="font-semibold text-sm">Filters</h3>
+        <h2 className="font-semibold text-sm">Filters</h2>
 
         {/* Status Filters */}
         <div className="flex items-center gap-2">

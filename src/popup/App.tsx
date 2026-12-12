@@ -137,7 +137,7 @@ const App: React.FC = () => {
       {/* Main content wrapper */}
       <div className="flex-1 flex flex-col">
         {/* Header */}
-        <div className={`px-4 py-3 ${isFullscreen ? 'border-b bg-card' : 'border-b bg-card'}`}>
+        <header className="px-4 py-3 border-b bg-card">
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-semibold tracking-tight">Nacho Request Monitor</h1>
@@ -175,10 +175,10 @@ const App: React.FC = () => {
               )}
             </div>
           </div>
-        </div>
+        </header>
 
         {/* Main Content */}
-        <div className={`p-6 flex-1 overflow-auto ${isFullscreen ? '' : ''} ${activeTab === 'dashboard' || activeTab === 'settings' || activeTab === 'requests' ? 'bg-muted/40' : ''}`}>
+        <main tabIndex={0} className={`p-6 flex-1 overflow-auto ${activeTab === 'dashboard' || activeTab === 'settings' || activeTab === 'requests' ? 'bg-muted/40' : ''}`}>
           <Suspense fallback={<ViewFallback />}>
           {activeTab === 'dashboard' && <Dashboard />}
 
@@ -524,7 +524,7 @@ const App: React.FC = () => {
             </Card>
           )}
           </Suspense>
-        </div>
+        </main>
       </div>
 
       {/* Theme Modal */}
