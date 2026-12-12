@@ -2,6 +2,7 @@
 import type { LogEntry } from '../shared/types';
 import { SocrataCaseService } from './services/SocrataCaseService';
 import { parseSocrataRequest } from '@shared/utils/socrataRequest';
+import { badgeTextForDomain, BADGE_COLOR, type BadgeDeps } from './services/BadgeService';
 import { DEFAULT_SOCRATA_SETTINGS, type SocrataCaseSettings } from '../shared/types';
 
 const DEFAULTS = {
@@ -169,6 +170,42 @@ chrome.runtime.onStartup.addListener(async () => {
   }
 });
 
+// Toolbar badge: unseen error count for the tab's host (see services/BadgeService.ts)
+const badgeDeps: BadgeDeps = {
+  getLogs: async (domain) => (await getLocal<LogEntry[]>(`logs:${domain}`)) || [],
+  getLastSeen: async (domain) => (await getLocal<number>(`lastSeen:${domain}`)) || 0,
+  isDenylisted: shouldIgnoreDomain,
+};
+
+async function updateBadgeForTab(tabId: number): Promise<void> {
+  try {
+    const text = await badgeTextForDomain(tabRoot.get(tabId), badgeDeps);
+    await chrome.action.setBadgeText({ text, tabId });
+    if (text) await chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR, tabId });
+  } catch {
+    // tab may have closed
+  }
+}
+
+async function updateBadgesWhere(matches: (domain: string) => boolean): Promise<void> {
+  for (const [tabId, domain] of tabRoot) {
+    if (matches(domain)) await updateBadgeForTab(tabId);
+  }
+}
+
+// New or purged logs and "seen" updates (local), or denylist edits (sync), change the badges.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && changes.denylist) {
+    updateBadgesWhere(() => true);
+    return;
+  }
+  if (area !== 'local') return;
+  for (const key of Object.keys(changes)) {
+    const match = /^(?:logs|lastSeen):(.+)$/.exec(key);
+    if (match) updateBadgesWhere((domain) => domain === match[1]);
+  }
+});
+
 async function updateTabRoot(tabId: number): Promise<void> {
   try {
     const tab = await chrome.tabs.get(tabId);
@@ -177,6 +214,7 @@ async function updateTabRoot(tabId: number): Promise<void> {
     const rd = getRootDomain(url.hostname);
     if (rd) {
       tabRoot.set(tabId, rd);
+      await updateBadgeForTab(tabId);
     }
   } catch {
     // tab may have closed

@@ -3,6 +3,10 @@ import { useAppDispatch, useAppSelector } from './useRedux';
 import { setLogs, setCurrentDomain, setAvailableDomains, selectLogs, selectLogStats, selectAvailableDomains } from '../store/slices/logsSlice';
 import type { LogEntry } from '@shared/types';
 
+/** Tells the service worker this host's logs were viewed, which clears its toolbar badge. */
+export const markSeen = (domain: string) =>
+  chrome.storage.local.set({ [`lastSeen:${domain}`]: Date.now() }).catch(() => undefined);
+
 export function useLogs() {
   const dispatch = useAppDispatch();
   const rawLogs = useAppSelector(selectLogs);
@@ -76,6 +80,7 @@ export function useLogs() {
         const result = await chrome.storage.local.get(`logs:${targetDomain}`);
         const logs: LogEntry[] = result[`logs:${targetDomain}`] || [];
         dispatch(setLogs(logs));
+        markSeen(targetDomain);
       }
     };
 
@@ -132,6 +137,7 @@ export function useLogs() {
       if (changes[storageKey]) {
         const newLogs: LogEntry[] = changes[storageKey].newValue || [];
         dispatch(setLogs(newLogs));
+        markSeen(currentDomain);
       }
     };
 
@@ -212,6 +218,7 @@ export function useLogs() {
             const result = await chrome.storage.local.get(`logs:${domain}`);
             const logs: LogEntry[] = result[`logs:${domain}`] || [];
             dispatch(setLogs(logs));
+            markSeen(domain);
           }
         } catch (e) {
           // Ignore invalid URLs

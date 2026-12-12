@@ -1,3 +1,5 @@
+import http from 'http';
+import type { AddressInfo } from 'net';
 import type { Browser, ElementHandle, Page, WebWorker } from 'puppeteer-core';
 import { eventually, launchExtension, trackIssues, Issues } from './browser';
 
@@ -212,6 +214,86 @@ describe('log export in the real extension (#12)', () => {
       expect(issues.list).toEqual([]);
     } finally {
       await page.close();
+    }
+  });
+});
+
+describe('request capture and toolbar badge against a real server (#13, #24)', () => {
+  let server: http.Server;
+  let origin: string;
+  let host: string;
+
+  beforeAll(async () => {
+    server = http.createServer((req, res) => {
+      const send = (status: number, requestId?: string) => {
+        res.writeHead(status, { 'content-type': 'application/json', ...(requestId ? { 'X-Socrata-RequestId': requestId } : {}) });
+        res.end('{}');
+      };
+      if (req.url === '/page') {
+        res.writeHead(200, { 'content-type': 'text/html' });
+        res.end('<!doctype html><title>demo portal</title><p>demo portal</p>');
+      } else if (req.url === '/api/views/abcd-1234/rows.json') send(500, 'boom-1');
+      else if (req.url === '/api/v3/views/abcd-1234/query.json') send(200, 'ok-1');
+      else if (req.url === '/probe') send(200, 'probe-1');
+      else if (req.url === '/api/noheader') send(500);
+      else send(404);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    host = '127.0.0.1';
+    origin = `http://${host}:${port}`;
+  });
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+  const storedLogs = () => worker.evaluate((h) => chrome.storage.local.get(`logs:${h}`).then((r) => r[`logs:${h}`] ?? []), host);
+  const badgeFor = async () => {
+    const tabId = await worker.evaluate(async (o) => (await chrome.tabs.query({})).find((t) => t.url?.startsWith(o))?.id, origin);
+    return worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id as number }), tabId);
+  };
+
+  it('captures only same-host responses that carry X-Socrata-RequestId, labels them, and badges unseen errors', async () => {
+    const tab = await browser.newPage();
+    try {
+      await tab.goto(`${origin}/page`);
+      // wait until the service worker knows this tab's host (capture needs it)
+      await eventually(
+        async () => {
+          await tab.evaluate(() => fetch('/probe'));
+          return storedLogs();
+        },
+        (logs) => logs.some((l: { requestId: string }) => l.requestId === 'probe-1')
+      );
+
+      await tab.evaluate(async () => {
+        await fetch('/api/views/abcd-1234/rows.json');
+        await fetch('/api/v3/views/abcd-1234/query.json', { method: 'POST' });
+        await fetch('/api/noheader');
+      });
+      const logs = await eventually(storedLogs, (l) => l.length >= 3);
+      // the probe may be captured more than once while we wait for the worker to learn the tab's host
+      const ids = [...new Set(logs.map((l: { requestId: string }) => l.requestId))].sort();
+      expect(ids).toEqual(['boom-1', 'ok-1', 'probe-1']); // /api/noheader has no header: not captured
+      expect(logs.find((l: { requestId: string }) => l.requestId === 'boom-1')).toMatchObject({
+        status: 500, method: 'GET', domain: host, errorCategory: 'server', apiVersion: 'v2.0', resourceType: 'data', operation: 'read', format: 'json',
+      });
+      expect(logs.find((l: { requestId: string }) => l.requestId === 'ok-1')).toMatchObject({ status: 200, method: 'POST', apiVersion: 'v3', resourceType: 'query', operation: 'query', errorCategory: null });
+
+      // one unseen error (the 500) -> badge "1"
+      expect(await eventually(badgeFor, (t) => t === '1')).toBe('1');
+
+      // opening the popup shows the host's logs and marks them seen -> badge clears
+      const { page, issues } = await openPopup(800);
+      try {
+        await page.waitForFunction(() => document.body.innerText.includes('boom-1'), { timeout: 10000 });
+        expect(await page.evaluate(() => document.body.innerText)).toContain('Monitoring:');
+        expect(await eventually(badgeFor, (t) => t === '')).toBe('');
+        expect(issues.list).toEqual([]);
+      } finally {
+        await page.close();
+      }
+    } finally {
+      await tab.close();
+      await worker.evaluate((h) => chrome.storage.local.remove([`logs:${h}`, `lastSeen:${h}`]), host);
     }
   });
 });

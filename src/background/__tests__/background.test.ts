@@ -13,6 +13,13 @@ const mockChrome = {
       get: jest.fn(),
       set: jest.fn(),
     },
+    onChanged: {
+      addListener: jest.fn(),
+    },
+  },
+  action: {
+    setBadgeText: jest.fn(),
+    setBadgeBackgroundColor: jest.fn(),
   },
   runtime: {
     onInstalled: {
@@ -278,6 +285,10 @@ describe('Background Service Worker', () => {
       expect(mockChrome.tabs.onActivated.addListener).toHaveBeenCalled();
       expect(mockChrome.tabs.onUpdated.addListener).toHaveBeenCalled();
       expect(mockChrome.tabs.onRemoved.addListener).toHaveBeenCalled();
+    });
+
+    it('should register the storage listener that keeps the toolbar badge current (#13)', () => {
+      expect(mockChrome.storage.onChanged.addListener).toHaveBeenCalled();
     });
   });
 });

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ExternalLink, Plus, X, Loader2 } from 'lucide-react';
-import { useLogs } from './hooks/useLogs';
+import { useLogs, markSeen } from './hooks/useLogs';
 import { RequestsView } from './components/RequestsView';
 import { MonitoringStatus } from './components/MonitoringStatus';
 import { CaptureSettings } from './components/CaptureSettings';
@@ -54,6 +54,7 @@ const App: React.FC = () => {
     const result = await chrome.storage.local.get(`logs:${domain}`);
     const domainLogs: any[] = result[`logs:${domain}`] || [];
     dispatch(setLogs(domainLogs));
+    markSeen(domain);
   };
 
   useEffect(() => {

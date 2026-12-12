@@ -16,11 +16,10 @@ Nacho Request Monitor (MVP Refactor) is a Chrome Extension (Manifest V3) that ca
 | Structure | Flat `popup/`, `options/`, `content-scripts/` | Modular `src/{background,popup,shared}` with a storage abstraction layer |
 | Status | Feature-complete, shipped | Partial port + some new/replacement functionality (see below) |
 
-**Ported and working here:** request capture/filtering, popup Requests table with sorting/filtering, duration + timeline graphs, cookie/CSRF footer, KB auto-signin content script, Dynamics CRM case scraping content script, Zendesk ticket scraping content script, system status indicator, JSON import, and export to JSON/CSV (`ExportDialog.tsx`, `src/shared/utils/logExport.ts`; the JSON is re-importable and cookie values are left out unless asked).
+**Ported and working here:** request capture/filtering, popup Requests table with sorting/filtering, duration + timeline graphs, cookie/CSRF footer, KB auto-signin content script, Dynamics CRM case scraping content script, Zendesk ticket scraping content script, system status indicator, the toolbar badge (per-tab count of unseen errors, `BadgeService.ts`), JSON import, and export to JSON/CSV (`ExportDialog.tsx`, `src/shared/utils/logExport.ts`; the JSON is re-importable and cookie values are left out unless asked).
 
 **Not yet ported from the original — do not assume these exist:**
 - A dedicated options page (the original has `options/options.html`; here retention and the denylist are edited in the popup's Settings tab, `CaptureSettings.tsx`, and there is no `options_ui`)
-- Badge counter (unseen-error count on the extension icon)
 - Sumo Logic integration (credentials UI, proxy server, log deep-link)
 - Calendar and Automate tabs — present in the sidebar/nav but render literal "Coming soon" placeholders in `src/popup/App.tsx`
 
@@ -118,6 +117,7 @@ Single-file service worker (entry point `src/background/index.ts` just imports i
 - `chrome.webRequest.onBeforeRequest` — records request start times for duration calculation
 - `chrome.webRequest.onBeforeSendHeaders` — captures cookies per domain (`_frontend_session`, `socrata-csrf-token`)
 - `chrome.webRequest.onCompleted` — the actual capture logic: same-hostname check against the active tab, denylist check, requires `X-Socrata-RequestId` response header, parses API version/resource type/operation/format/error category from the URL, then calls `addLogForDomain`
+- `chrome.action` badge — `updateBadgeForTab()` sets each tab's unseen-error count (logic in `services/BadgeService.ts`); refreshed from `tabs.onUpdated` and a `storage.onChanged` listener for `logs:`/`lastSeen:` keys and the denylist
 - `chrome.alarms` — daily `purgeOldLogs` job and (if enabled) `refreshSocrataCases` job
 - `chrome.runtime.onMessage` — currently only handles `{type: 'refreshSocrataCases'}` (manual refresh button in Settings)
 
@@ -153,6 +153,7 @@ Copied verbatim into `dist/` by webpack; registered in `src/manifest.json`.
 
 **`chrome.storage.local`**
 - `logs:{hostname}` — request log entries for that hostname, newest first
+- `lastSeen:{hostname}` — epoch ms the popup last showed that host's logs; the toolbar badge counts errors (status >= 400) newer than this
 - `dynamicsCaseList` — cases scraped from Dynamics CRM
 - `zendeskTicketList` — tickets scraped from Zendesk
 - `socrataCaseList` — cases fetched from the Socrata SODA API

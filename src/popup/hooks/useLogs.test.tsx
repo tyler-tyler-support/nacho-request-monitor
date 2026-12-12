@@ -9,7 +9,10 @@ const makeChrome = (storage: Record<string, unknown>, tabs: { url: string }[]) =
   const event = () => ({ addListener: jest.fn(), removeListener: jest.fn() });
   (global as any).chrome = {
     storage: {
-      local: { get: jest.fn(async (key?: string | null) => (key ? { [key]: storage[key] } : storage)) },
+      local: {
+        get: jest.fn(async (key?: string | null) => (key ? { [key]: storage[key] } : storage)),
+        set: jest.fn(async () => undefined),
+      },
       onChanged: event(),
     },
     tabs: {
@@ -53,5 +56,38 @@ describe('useLogs loaded flag (#41)', () => {
     });
     const { result } = renderHook(() => useLogs(), { wrapper });
     await waitFor(() => expect(result.current.loaded).toBe(true));
+  });
+});
+
+describe('useLogs marks the host as seen (#13)', () => {
+  const seenCalls = () => (chrome.storage.local.set as jest.Mock).mock.calls.map((c) => c[0]).filter((o) => Object.keys(o).some((k) => k.startsWith('lastSeen:')));
+
+  it('records lastSeen for the host it shows, so the toolbar badge clears', async () => {
+    makeChrome({ 'logs:demo.data.socrata.com': [log] }, [{ url: 'https://demo.data.socrata.com/' }]);
+    const before = Date.now();
+    const { result } = renderHook(() => useLogs(), { wrapper });
+    await waitFor(() => expect(result.current.currentDomain).toBe('demo.data.socrata.com'));
+    await waitFor(() => expect(seenCalls().length).toBeGreaterThan(0));
+    const value = seenCalls()[0]['lastSeen:demo.data.socrata.com'];
+    expect(value).toBeGreaterThanOrEqual(before);
+    expect(value).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('does not record anything when no host is shown', async () => {
+    makeChrome({}, [{ url: 'https://example.com/' }]);
+    const { result } = renderHook(() => useLogs(), { wrapper });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(seenCalls()).toEqual([]);
+  });
+
+  it('keeps marking the host seen while new logs arrive with the popup open', async () => {
+    makeChrome({ 'logs:demo.data.socrata.com': [log] }, [{ url: 'https://demo.data.socrata.com/' }]);
+    const { result } = renderHook(() => useLogs(), { wrapper });
+    await waitFor(() => expect(result.current.currentDomain).toBe('demo.data.socrata.com'));
+    await waitFor(() => expect(seenCalls().length).toBe(1));
+
+    const onChanged = (chrome.storage.onChanged.addListener as jest.Mock).mock.calls.map((c) => c[0]).pop();
+    await onChanged({ 'logs:demo.data.socrata.com': { newValue: [log, log] } });
+    await waitFor(() => expect(seenCalls().length).toBe(2));
   });
 });
