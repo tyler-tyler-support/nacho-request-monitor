@@ -49,7 +49,7 @@ npm test              # jest
 npm run test:coverage # jest + coverage floors from jest.config.js (ratchet only); CI runs this
 npm run type-check    # tsc --noEmit
 npm run lint          # correctness-focused ESLint (no style rules); 0 errors required, CI runs it
-npm run test:e2e      # builds dist/ and smoke-tests it in real Chrome (puppeteer-core, e2e/)
+npm run test:e2e      # builds dist/ and tests it in Playwright's Chromium (@playwright/test, e2e/; one-line report, trace path on failure; first run: npx playwright install chromium)
 git tag vX.Y.Z && git push origin vX.Y.Z   # publishes a release via .github/workflows/release.yml (tag must equal the manifest version)
 npm run icons         # regenerate src/assets/icon-{16,32,48,128}.png from scripts/icon-source.png (the original extension's nacho-chip artwork; scripts/generate-icons.js, uses system Chrome)
 ```
@@ -58,7 +58,7 @@ Debugging the service worker and popup works the same as any MV3 extension: `chr
 
 ### Chrome DevTools MCP
 
-**The MCP cannot load or inspect this extension** (refuses `chrome://`, `--disable-extensions` default). Use it for the web demo only; verify the real extension with `npm run test:e2e`. Keep `puppeteer-core` on **24.x**. Setup gotchas and lock-file fixes: `docs/dev-notes.md`.
+**The MCP cannot load or inspect this extension** (refuses `chrome://`, `--disable-extensions` default). Use it for the web demo only; verify the real extension with `npm run test:e2e`. Setup gotchas and lock-file fixes: `docs/dev-notes.md`.
 
 ## UI and Theming
 

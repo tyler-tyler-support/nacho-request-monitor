@@ -36,7 +36,7 @@ Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`.
 ## 4. Develop (test first)
 1. Write the failing test, then make it pass (`npm test`).
 2. `npm run type-check` must pass.
-3. For UI or manifest changes also run `npm run test:e2e`: it loads the built extension in real Chrome (800px popup and full tab) and fails on horizontal overflow, console/CSP errors or failed requests. Needs Google Chrome (set `CHROME_PATH` if it's not in a standard location).
+3. For UI or manifest changes also run `npm run test:e2e`: it loads the built extension in Playwright's Chromium (800px popup and full tab) and fails on horizontal overflow, console/CSP errors or failed requests. Needs Playwright's Chromium once: `npx playwright install chromium`.
 4. For UI changes, look at it: run `npm run build:web` and open `dist-web/index.html`, and check the extension popup too. Include before/after screenshots in the PR.
 5. Keep the diff to the issue. If you spot something unrelated, log a new issue.
 

@@ -1,12 +1,12 @@
 /**
  * Regenerates the extension icons in src/assets (16, 32, 48, 128 px) from the project artwork,
- * using system Chrome via puppeteer-core:  node scripts/generate-icons.js
+ * using system Chrome via Playwright:  node scripts/generate-icons.js
  * The artwork (scripts/icon-source.png, 512x512) is the nacho chip with a magnifying glass from the
  * original extension (../nacho-request/icons/nacho-requests.png), scaled down.
  */
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
+const { chromium } = require('@playwright/test');
 const { findChrome } = require('./find-chrome');
 
 const SIZES = [16, 32, 48, 128];
@@ -15,12 +15,12 @@ const SOURCE = path.resolve(__dirname, 'icon-source.png');
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: process.env.CI ? ['--no-sandbox'] : [] });
+  const browser = await chromium.launch({ executablePath: findChrome() });
   try {
     const page = await browser.newPage();
     for (const size of SIZES) {
       const dataUrl = await page.evaluate(
-        (b64, n) =>
+        ({ b64, n }) =>
           new Promise((resolve, reject) => {
             const img = new Image();
             img.onload = () => {
@@ -48,8 +48,7 @@ const SOURCE = path.resolve(__dirname, 'icon-source.png');
             img.onerror = reject;
             img.src = `data:image/png;base64,${b64}`;
           }),
-        fs.readFileSync(SOURCE).toString('base64'),
-        size
+        { b64: fs.readFileSync(SOURCE).toString('base64'), n: size }
       );
       const file = path.join(OUT, `icon-${size}.png`);
       fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'));
