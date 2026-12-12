@@ -1,0 +1,145 @@
+import type { Browser, Page, WebWorker } from 'puppeteer-core';
+import { launchExtension, trackIssues, Issues } from './browser';
+
+const NAV_TABS = ['dashboard', 'requests', 'api', 'tools', 'cases', 'calendar', 'automate'] as const;
+const day = 86_400_000;
+
+let browser: Browser;
+let worker: WebWorker;
+let extensionId: string;
+
+const popupUrl = () => `chrome-extension://${extensionId}/popup.html`;
+
+async function openPopup(width: number): Promise<{ page: Page; issues: Issues }> {
+  const page = await browser.newPage();
+  const issues = trackIssues(page);
+  await page.setViewport({ width, height: 700 });
+  await page.goto(popupUrl());
+  await page.waitForSelector('forge-tab-bar');
+  return { page, issues };
+}
+
+const clickTab = async (page: Page, name: string) => {
+  await page.evaluate((n) => (document.querySelector(`forge-tab[name=${n}]`) as HTMLElement).click(), name);
+  await new Promise((r) => setTimeout(r, 500));
+};
+
+/** Elements that scroll horizontally although they should fit (the 800px-popup overflow bugs #39/#40). */
+const horizontalOverflow = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) out.push(`document ${root.scrollWidth}>${root.clientWidth}`);
+    document.querySelectorAll('body *').forEach((el) => {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowX) && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) {
+        out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)} ${el.scrollWidth}>${el.clientWidth}`);
+      }
+    });
+    return out;
+  });
+
+const undefinedForgeElements = (page: Page) =>
+  page.evaluate(() =>
+    [...new Set([...document.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()))].filter(
+      (t) => t.startsWith('forge-') && !customElements.get(t)
+    )
+  );
+
+beforeAll(async () => {
+  ({ browser, id: extensionId, worker } = await launchExtension());
+  const now = Date.now();
+  await worker.evaluate(
+    async (t, d) => {
+      await chrome.storage.local.set({
+        'logs:demo.data.socrata.com': [
+          { url: 'https://demo.data.socrata.com/api/views/abcd-1002/rows.json', method: 'GET', status: 404, ts: t, requestId: 'r1', domain: 'demo.data.socrata.com', duration: 194, sessionCookie: null, csrfToken: null, apiVersion: 'v2.1', resourceType: 'view', operation: 'read', format: 'json', errorCategory: 'client' },
+        ],
+        socrataCaseList: [1, 2, 3].map((i) => ({
+          caseId: `c${i}`, caseNumber: `CAS-${i}`, title: `Case ${i}`, status: ['Active', 'Pending', 'Resolved'][i - 1], priority: 'Normal',
+          assignee: 'Alex Demo', customer: 'City of Demo', product: 'D&I', createdDate: new Date(t - i * d).toISOString(), createdTimestamp: t - i * d,
+          modifiedDate: new Date(t - i * d).toISOString(), modifiedTimestamp: t - i * d, url: '#', lastScraped: t,
+        })),
+        zendeskTicketList: [
+          { ticketId: '1', subject: 'Ticket 1', status: 'open', requester: 'Pat', organization: 'Org', assignee: 'Alex Demo', requested: new Date(t).toISOString(), requestedTimestamp: t, url: '#', lastScraped: t },
+        ],
+      });
+    },
+    now,
+    day
+  );
+});
+
+afterAll(async () => {
+  await browser?.close();
+});
+
+describe('extension service worker', () => {
+  it('registers the purge alarm and default settings', async () => {
+    const alarms = await worker.evaluate(async () => (await chrome.alarms.getAll()).map((a) => a.name));
+    expect(alarms).toContain('purgeOldLogs');
+    const sync = await worker.evaluate(() => chrome.storage.sync.get(null));
+    expect(sync).toMatchObject({ retentionDays: 7, denylist: [] });
+  });
+});
+
+describe('popup (800px)', () => {
+  let page: Page;
+  let issues: Issues;
+
+  beforeAll(async () => {
+    ({ page, issues } = await openPopup(800));
+  });
+  afterAll(async () => {
+    await page?.close();
+  });
+
+  it('shows the empty state, not Loading..., when no Socrata site is open (#41)', async () => {
+    await page.waitForFunction(() => !document.body.innerText.includes('Loading...'), { timeout: 10000 });
+    expect(await page.evaluate(() => document.body.innerText)).toMatch(/No Socrata site detected/);
+  });
+
+  it.each(NAV_TABS)('renders the %s tab without horizontal overflow or undefined Forge elements', async (name) => {
+    await clickTab(page, name);
+    // expand every collapsible (Tools cards, Cases groups)
+    await page.evaluate(() => document.querySelectorAll('button[aria-expanded="false"]').forEach((b) => (b as HTMLElement).click()));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await page.evaluate(() => document.body.innerText.trim().length)).toBeGreaterThan(20);
+    expect(await horizontalOverflow(page)).toEqual([]);
+    expect(await undefinedForgeElements(page)).toEqual([]);
+  });
+
+  it.each(['Settings', 'Roadmap'])('renders %s without horizontal overflow', async (label) => {
+    await page.evaluate((l) => {
+      const btn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent || '').trim() === l);
+      (btn as HTMLElement).click();
+    }, label);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await horizontalOverflow(page)).toEqual([]);
+  });
+
+  it('shows seeded case data on the Dashboard', async () => {
+    await clickTab(page, 'dashboard');
+    expect(await page.evaluate(() => document.body.innerText)).toMatch(/Open Cases/);
+  });
+
+  it('logged no console errors, exceptions, CSP violations or failed requests', () => {
+    expect(issues.list).toEqual([]);
+  });
+});
+
+describe('full-tab layout (1400px)', () => {
+  it('shows the labelled sidebar and no horizontal overflow on every tab', async () => {
+    const { page, issues } = await openPopup(1400);
+    try {
+      expect(await page.evaluate(() => document.body.innerText)).toMatch(/General/i);
+      for (const name of NAV_TABS) {
+        await clickTab(page, name);
+        expect(await horizontalOverflow(page)).toEqual([]);
+      }
+      expect(issues.list).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  });
+});

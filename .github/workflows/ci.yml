@@ -33,3 +33,20 @@ jobs:
 
       - name: Build (extension and web demo)
         run: npm run build
+
+  # Loads the built extension in real Chrome and smoke-tests every view (see e2e/).
+  # Not a required check yet; the required one is `verify`.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: E2E smoke tests (Chrome + built extension)
+        run: npm run test:e2e

@@ -3,6 +3,7 @@ const CopyPlugin = require('copy-webpack-plugin');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 
 const extensionConfig = {
+  name: 'extension',
   entry: {
     background: './src/background/index.ts',
     popup: './src/popup/index.tsx',
