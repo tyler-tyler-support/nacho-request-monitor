@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ExternalLink, Plus, X, Loader2 } from 'lucide-react';
 import { useLogs } from './hooks/useLogs';
 import { RequestsView } from './components/RequestsView';
+import { MonitoringStatus } from './components/MonitoringStatus';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
 import { ApiExplorer } from './components/ApiExplorer';
@@ -32,7 +33,7 @@ interface CustomTheme {
 
 const App: React.FC = () => {
   const dispatch = useAppDispatch();
-  const { logs, stats, currentDomain, availableDomains } = useLogs();
+  const { logs, stats, currentDomain, availableDomains, loaded } = useLogs();
   const [activeTab, setActiveTab] = useState<TabType>('requests');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>([]);
@@ -130,13 +131,7 @@ const App: React.FC = () => {
             <div>
               <h1 className="text-xl font-semibold tracking-tight">Nacho Request Monitor</h1>
               <p className="text-sm text-muted-foreground mt-1">
-                {currentDomain ? (
-                  <>
-                    Monitoring: <span className="font-mono text-foreground">{currentDomain}</span>
-                  </>
-                ) : (
-                  'Loading...'
-                )}
+                <MonitoringStatus domain={currentDomain} loaded={loaded} />
               </p>
             </div>
             <div className="flex items-center gap-4">

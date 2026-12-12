@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from './useRedux';
 import { setLogs, setCurrentDomain, setAvailableDomains, selectLogs, selectLogStats, selectAvailableDomains } from '../store/slices/logsSlice';
 import type { LogEntry } from '@shared/types';
@@ -9,6 +9,8 @@ export function useLogs() {
   const stats = useAppSelector(selectLogStats);
   const currentDomain = useAppSelector((state) => state.logs.currentDomain);
   const availableDomains = useAppSelector(selectAvailableDomains);
+  // False until the first domain lookup settles, so the UI can tell "still loading" from "no domain".
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const loadAvailableDomains = async () => {
@@ -77,7 +79,9 @@ export function useLogs() {
       }
     };
 
-    loadAvailableDomains();
+    loadAvailableDomains()
+      .catch((e) => console.error('Failed to load domains:', e))
+      .finally(() => setLoaded(true));
   }, [dispatch]);
 
   // Listen for storage changes - separate effect to access latest currentDomain
@@ -237,5 +241,6 @@ export function useLogs() {
     stats,
     currentDomain,
     availableDomains,
+    loaded,
   };
 }
