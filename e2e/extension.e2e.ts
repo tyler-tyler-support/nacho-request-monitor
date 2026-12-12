@@ -1,4 +1,4 @@
-import type { Browser, Page, WebWorker } from 'puppeteer-core';
+import type { Browser, ElementHandle, Page, WebWorker } from 'puppeteer-core';
 import { eventually, launchExtension, trackIssues, Issues } from './browser';
 
 const NAV_TABS = ['dashboard', 'requests', 'api', 'tools', 'cases', 'calendar', 'automate'] as const;
@@ -132,6 +132,42 @@ describe('popup (800px)', () => {
 
   it('logged no console errors, exceptions, CSP violations or failed requests', () => {
     expect(issues.list).toEqual([]);
+  });
+});
+
+describe('capture settings persist in real extension storage (#11)', () => {
+  it('saves retention days and the ignored-hostname list to chrome.storage.sync', async () => {
+    const { page, issues } = await openPopup(800);
+    try {
+      await page.evaluate(() => {
+        const btn = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Settings');
+        (btn as HTMLElement).click();
+      });
+      const inputFor = (label: string) =>
+        page.evaluateHandle((l): HTMLElement | null => {
+          const lab = [...document.querySelectorAll('label')].find((x) => x.textContent?.trim() === l);
+          return lab ? document.getElementById(lab.getAttribute('for') || '') : null;
+        }, label);
+
+      const retention = (await inputFor('Log retention (days)')).asElement() as ElementHandle<HTMLElement>;
+      await retention.click({ clickCount: 3 });
+      await retention.type('14');
+      await page.keyboard.press('Tab');
+
+      const hostField = (await inputFor('Hostname to ignore')).asElement() as ElementHandle<HTMLElement>;
+      await hostField.type('https://Noisy.Example.GOV/api/x');
+      await page.keyboard.press('Enter');
+
+      const saved = await eventually(
+        () => worker.evaluate(() => chrome.storage.sync.get(['retentionDays', 'denylist'])),
+        (v) => v.retentionDays === 14 && Array.isArray(v.denylist) && v.denylist.includes('noisy.example.gov')
+      );
+      expect(saved).toEqual({ retentionDays: 14, denylist: ['noisy.example.gov'] });
+      expect(issues.list).toEqual([]);
+    } finally {
+      await page.close();
+      await worker.evaluate(() => chrome.storage.sync.set({ retentionDays: 7, denylist: [] }));
+    }
   });
 });
 

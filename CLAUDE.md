@@ -19,7 +19,7 @@ Nacho Request Monitor (MVP Refactor) is a Chrome Extension (Manifest V3) that ca
 **Ported and working here:** request capture/filtering, popup Requests table with sorting/filtering, duration + timeline graphs, cookie/CSRF footer, KB auto-signin content script, Dynamics CRM case scraping content script, Zendesk ticket scraping content script, system status indicator, JSON import.
 
 **Not yet ported from the original — do not assume these exist:**
-- Options page (original has a dedicated `options/options.html`; this repo has no `options_ui` and no denylist-editing UI, though `background.ts` still reads a `denylist` setting)
+- A dedicated options page (the original has `options/options.html`; here retention and the denylist are edited in the popup's Settings tab, `CaptureSettings.tsx`, and there is no `options_ui`)
 - Export to JSON/CSV
 - Badge counter (unseen-error count on the extension icon)
 - Sumo Logic integration (credentials UI, proxy server, log deep-link)
@@ -134,7 +134,7 @@ React 18 + Redux Toolkit. `App.tsx` owns tab state (`dashboard | requests | api 
 - **Tools** (`Tools.tsx`) — DCAT-US validator and dataset lister utilities
 - **Cases** (`Cases.tsx`) — unified Dynamics/Zendesk/Socrata case list, see below
 - **Calendar / Automate** — placeholders, not implemented
-- **Settings** — inline in `App.tsx` (not a separate route/page); theme picker + Socrata case integration toggle only. No denylist or retention UI yet.
+- **Settings** — inline in `App.tsx` (not a separate route/page); theme picker, Capture settings (log retention days, ignored-hostname list: `CaptureSettings.tsx`) and the Socrata case integration toggle.
 
 Redux store (`store/index.ts`, `store/slices/logsSlice.ts`) holds the current domain's logs, filters, and sort config. `useLogs.ts` bridges `chrome.storage.local` to Redux (loads `logs:{domain}`, listens for `chrome.storage.onChanged`, discovers available domains by scanning all storage keys prefixed `logs:`).
 
@@ -164,7 +164,7 @@ Copied verbatim into `dist/` by webpack; registered in `src/manifest.json`.
 - `theme` — active theme name
 
 **`chrome.storage.sync`**
-- `retentionDays` (default 7), `denylist` (array, no UI to edit it currently)
+- `retentionDays` (default 7), `denylist` (array of lower-case hostnames; both edited in Settings → Capture)
 - `socrataCaseSettings` — `{enabled, refreshInterval, apiEndpoint, lastFetch}`
 - `staleCasesHours` (default 48) — Cases tab staleness threshold
 - `hideAutomatedTimelineEntries`, `enableSectionReordering`, `kbAutoLoginEnabled` — Dynamics/KB content-script toggles

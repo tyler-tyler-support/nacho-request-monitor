@@ -37,3 +37,18 @@ export function isSameDomain(url1: string, url2: string): boolean {
   const domain2 = getDomainFromUrl(url2);
   return domain1 === domain2 && domain1 !== '';
 }
+
+/**
+ * Normalizes user input (a hostname or a pasted URL) to a lower-case hostname for the capture denylist.
+ * Returns null when it isn't a valid hostname.
+ */
+export function normalizeHostname(input: string): string | null {
+  let s = input.trim().toLowerCase();
+  if (!s) return null;
+  s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, ''); // scheme
+  s = s.split(/[/?#]/)[0]; // path, query, fragment
+  s = s.replace(/:\d+$/, ''); // port
+  if (!s || s.length > 253) return null;
+  const valid = s.split('.').every((label) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+  return valid ? s : null;
+}

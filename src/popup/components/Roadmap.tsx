@@ -76,7 +76,6 @@ const REMAINING: TodoGroup[] = [
   {
     title: 'Ported from the original extension, not yet done here',
     items: [
-      'Options page / UI for editing the domain denylist and retention days',
       'Export logs to JSON or CSV',
       'Badge counter for unseen errors on the extension icon',
       'Sumo Logic integration (credentials UI, proxy server, log deep-link)',

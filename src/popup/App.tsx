@@ -3,6 +3,7 @@ import { ExternalLink, Plus, X, Loader2 } from 'lucide-react';
 import { useLogs } from './hooks/useLogs';
 import { RequestsView } from './components/RequestsView';
 import { MonitoringStatus } from './components/MonitoringStatus';
+import { CaptureSettings } from './components/CaptureSettings';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
 import { ApiExplorer } from './components/ApiExplorer';
@@ -372,6 +373,12 @@ const App: React.FC = () => {
                     <AddThemeButton onClick={() => setShowThemeModal(true)} />
                   </div>
                 </div>
+              </div>
+
+              {/* Capture Section */}
+              <div className="mb-8 pt-6 border-t">
+                <h3 className="text-sm font-bold uppercase tracking-wider mb-4">Capture</h3>
+                <CaptureSettings />
               </div>
 
               {/* Integrations Section */}
