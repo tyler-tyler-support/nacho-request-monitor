@@ -1,5 +1,5 @@
 import type { Browser, Page, WebWorker } from 'puppeteer-core';
-import { launchExtension, trackIssues, Issues } from './browser';
+import { eventually, launchExtension, trackIssues, Issues } from './browser';
 
 const NAV_TABS = ['dashboard', 'requests', 'api', 'tools', 'cases', 'calendar', 'automate'] as const;
 const day = 86_400_000;
@@ -76,9 +76,16 @@ afterAll(async () => {
 
 describe('extension service worker', () => {
   it('registers the purge alarm and default settings', async () => {
-    const alarms = await worker.evaluate(async () => (await chrome.alarms.getAll()).map((a) => a.name));
+    // onInstalled sets these asynchronously after the worker starts, so wait for them (slower on CI).
+    const alarms = await eventually(
+      () => worker.evaluate(async () => (await chrome.alarms.getAll()).map((a) => a.name)),
+      (names) => names.includes('purgeOldLogs')
+    );
     expect(alarms).toContain('purgeOldLogs');
-    const sync = await worker.evaluate(() => chrome.storage.sync.get(null));
+    const sync = await eventually(
+      () => worker.evaluate(() => chrome.storage.sync.get(null)),
+      (s) => s.retentionDays !== undefined && Array.isArray(s.denylist)
+    );
     expect(sync).toMatchObject({ retentionDays: 7, denylist: [] });
   });
 });

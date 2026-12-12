@@ -77,3 +77,14 @@ export function trackIssues(page: Page, ignoreHosts: string[] = ['status.socrata
   });
   return issues;
 }
+
+/** Polls until `read` returns a value `ok` accepts (the service worker finishes onInstalled asynchronously). */
+export async function eventually<T>(read: () => Promise<T>, ok: (v: T) => boolean, timeoutMs = 10000): Promise<T> {
+  const start = Date.now();
+  let last = await read();
+  while (!ok(last) && Date.now() - start < timeoutMs) {
+    await new Promise((r) => setTimeout(r, 200));
+    last = await read();
+  }
+  return last;
+}
