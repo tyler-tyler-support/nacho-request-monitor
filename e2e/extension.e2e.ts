@@ -287,6 +287,13 @@ describe('request capture and toolbar badge against a real server (#13, #24)', (
         await page.waitForFunction(() => document.body.innerText.includes('boom-1'), { timeout: 10000 });
         expect(await page.evaluate(() => document.body.innerText)).toContain('Monitoring:');
         expect(await eventually(badgeFor, (t) => t === '')).toBe('');
+
+        // the Graph sub-tab lazy-loads its Recharts chunk; with one host it shows the empty comparison state
+        await page.evaluate(() => {
+          const graph = [...document.querySelectorAll('forge-tab')].find((t) => t.textContent?.trim().startsWith('Graph'));
+          (graph as HTMLElement).click();
+        });
+        await page.waitForFunction(() => /Average Request Duration|No duration data/i.test(document.body.innerText), { timeout: 10000 });
         expect(issues.list).toEqual([]);
       } finally {
         await page.close();

@@ -137,6 +137,8 @@ React 18 + Redux Toolkit. `App.tsx` owns tab state (`dashboard | requests | api 
 - **Calendar / Automate** — placeholders, not implemented
 - **Settings** — inline in `App.tsx` (not a separate route/page); theme picker, Capture settings (log retention days, ignored-hostname list: `CaptureSettings.tsx`) and the Socrata case integration toggle.
 
+**Code splitting:** `App.tsx` lazy-loads the Dashboard, API, Tools, Cases and Roadmap tabs (`React.lazy` inside one `Suspense`), and `RequestsView` lazy-loads the duration graph, so Recharts (~330 KB with d3) and the JSON viewer stay out of the first load (initial `popup.js` 1.58 MB -> 1.01 MB). `e2e/bundle-size.e2e.ts` fails if `popup.js` exceeds its budget or the split disappears. Import heavy libraries only from lazy views, and give new `import()`s a `webpackChunkName`.
+
 Redux store (`store/index.ts`, `store/slices/logsSlice.ts`) holds the current domain's logs, filters, and sort config. `useLogs.ts` bridges `chrome.storage.local` to Redux (loads `logs:{domain}`, listens for `chrome.storage.onChanged`, discovers available domains by scanning all storage keys prefixed `logs:`).
 
 ### Shared — `src/shared/`

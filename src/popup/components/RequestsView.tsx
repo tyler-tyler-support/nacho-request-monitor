@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useMemo } from 'react';
 import { Copy, Download, RotateCcw, Trash2 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import {
@@ -18,9 +18,13 @@ import { SelectField } from './ui/SelectField';
 import { Card } from './ui/Card';
 import { FilterPanel } from './FilterPanel';
 import { ExportDialog } from './ExportDialog';
-import { RequestDurationGraph } from './RequestDurationGraph';
 import type { LogEntry, SortColumn } from '@shared/types';
 import { formatLocalDateTime, formatDuration } from '@shared/utils/formatters';
+
+// Recharts only loads when the Graph tab is opened.
+const RequestDurationGraph = lazy(() =>
+  import(/* webpackChunkName: "request-graph" */ './RequestDurationGraph').then((m) => ({ default: m.RequestDurationGraph })),
+);
 
 interface RequestsViewProps {
   logs: LogEntry[];
@@ -217,7 +221,9 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
 
       {/* Graph View */}
       {requestType === 'graph' && currentDomain && (
-        <RequestDurationGraph currentDomain={currentDomain} logs={logs} />
+        <Suspense fallback={<div role="status" className="text-sm text-muted-foreground">Loading graph</div>}>
+          <RequestDurationGraph currentDomain={currentDomain} logs={logs} />
+        </Suspense>
       )}
 
       {displaySince !== null && (

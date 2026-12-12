@@ -1,15 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { ExternalLink, Plus, X, Loader2 } from 'lucide-react';
 import { useLogs, markSeen } from './hooks/useLogs';
 import { RequestsView } from './components/RequestsView';
 import { MonitoringStatus } from './components/MonitoringStatus';
 import { CaptureSettings } from './components/CaptureSettings';
 import { Sidebar } from './components/Sidebar';
-import { Dashboard } from './components/Dashboard';
-import { ApiExplorer } from './components/ApiExplorer';
-import { Tools } from './components/Tools';
-import { Cases } from './components/Cases';
-import { Roadmap } from './components/Roadmap';
 import { useAppDispatch } from './hooks/useRedux';
 import { setCurrentDomain, setLogs } from './store/slices/logsSlice';
 import { formatDuration } from '@shared/utils/formatters';
@@ -21,6 +16,19 @@ import { Switch } from './components/ui/Switch';
 import { Card } from './components/ui/Card';
 import { Dialog } from './components/ui/Dialog';
 import { Alert } from './components/ui/Alert';
+
+// Heavy tabs load on demand (Recharts, the JSON viewer and the case/tool code stay out of the first load).
+const Dashboard = lazy(() => import(/* webpackChunkName: "dashboard" */ './components/Dashboard').then((m) => ({ default: m.Dashboard })));
+const ApiExplorer = lazy(() => import(/* webpackChunkName: "api" */ './components/ApiExplorer').then((m) => ({ default: m.ApiExplorer })));
+const Tools = lazy(() => import(/* webpackChunkName: "tools" */ './components/Tools').then((m) => ({ default: m.Tools })));
+const Cases = lazy(() => import(/* webpackChunkName: "cases" */ './components/Cases').then((m) => ({ default: m.Cases })));
+const Roadmap = lazy(() => import(/* webpackChunkName: "roadmap" */ './components/Roadmap').then((m) => ({ default: m.Roadmap })));
+
+const ViewFallback: React.FC = () => (
+  <div role="status" className="p-6 text-sm text-muted-foreground">
+    Loading view
+  </div>
+);
 
 type TabType = 'dashboard' | 'requests' | 'api' | 'tools' | 'cases' | 'calendar' | 'automate' | 'settings' | 'roadmap';
 
@@ -170,6 +178,7 @@ const App: React.FC = () => {
 
         {/* Main Content */}
         <div className={`p-6 flex-1 overflow-auto ${isFullscreen ? '' : ''} ${activeTab === 'dashboard' || activeTab === 'settings' || activeTab === 'requests' ? 'bg-muted/40' : ''}`}>
+          <Suspense fallback={<ViewFallback />}>
           {activeTab === 'dashboard' && <Dashboard />}
 
           {activeTab === 'requests' && (
@@ -513,6 +522,7 @@ const App: React.FC = () => {
               </div>
             </Card>
           )}
+          </Suspense>
         </div>
       </div>
 
