@@ -14,6 +14,7 @@ import {
 import { CookieFooter } from './CookieFooter';
 import { StatusMonitor } from './StatusMonitor';
 import { Button } from './ui/Button';
+import { IconButton } from './ui/IconButton';
 import { Tabs } from './ui/Tabs';
 
 type TabType = 'dashboard' | 'requests' | 'api' | 'tools' | 'cases' | 'calendar' | 'automate' | 'settings' | 'roadmap';
@@ -61,6 +62,59 @@ const navItems: Array<{ id: TabType; label: string; icon: React.ReactNode }> = [
     icon: <Zap size={16} />,
   },
 ];
+
+interface SidebarActionProps {
+  compact: boolean;
+  label: string;
+  /** Accessible name when it should differ from the visible label (e.g. while importing). */
+  accessibleName?: string;
+  icon: React.ReactNode;
+  active?: boolean;
+  primary?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+/**
+ * Compact (64px) sidebar can't fit a text forge-button (64px minimum width), so icon-only
+ * actions use forge-icon-button with an accessible name; the full sidebar keeps labelled buttons.
+ */
+const SidebarAction: React.FC<SidebarActionProps> = ({
+  compact,
+  label,
+  accessibleName,
+  icon,
+  active,
+  primary,
+  disabled,
+  onClick,
+}) =>
+  compact ? (
+    <div className="flex justify-center">
+      <IconButton
+        label={accessibleName ?? label}
+        title={label}
+        variant={primary ? 'filled' : active ? 'tonal' : 'standard'}
+        theme={primary ? 'primary' : 'secondary'}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {icon}
+      </IconButton>
+    </div>
+  ) : (
+    <Button
+      variant={primary ? 'default' : active ? 'secondary' : 'ghost'}
+      disabled={disabled}
+      onClick={onClick}
+      className="w-full"
+    >
+      <span className="flex items-center justify-center gap-3">
+        {icon}
+        {label}
+      </span>
+    </Button>
+  );
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, compact = false }) => {
   const [importing, setImporting] = React.useState(false);
@@ -138,30 +192,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, compac
       {/* Settings & Import Section */}
       <div className={`${compact ? 'p-2' : 'p-4'} border-t border-border space-y-2`}>
         {/* Settings Button */}
-        <Button
-          variant={activeTab === 'settings' ? 'secondary' : 'ghost'}
+        <SidebarAction
+          compact={compact}
+          label="Settings"
+          icon={<Settings size={16} />}
+          active={activeTab === 'settings'}
           onClick={() => onTabChange('settings')}
-          title={compact ? 'Settings' : undefined}
-          className="w-full"
-        >
-          <span className={`flex items-center ${compact ? 'justify-center' : 'gap-3'}`}>
-            <Settings size={16} />
-            {!compact && 'Settings'}
-          </span>
-        </Button>
+        />
 
         {/* Roadmap Button */}
-        <Button
-          variant={activeTab === 'roadmap' ? 'secondary' : 'ghost'}
+        <SidebarAction
+          compact={compact}
+          label="Roadmap"
+          icon={<Map size={16} />}
+          active={activeTab === 'roadmap'}
           onClick={() => onTabChange('roadmap')}
-          title={compact ? 'Roadmap' : undefined}
-          className="w-full"
-        >
-          <span className={`flex items-center ${compact ? 'justify-center' : 'gap-3'}`}>
-            <Map size={16} />
-            {!compact && 'Roadmap'}
-          </span>
-        </Button>
+        />
 
         {/* Import JSON Button */}
         <input
@@ -173,17 +219,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, compac
           className="hidden"
           id="sidebar-import-file"
         />
-        <Button
-          onClick={() => fileInputRef.current?.click()}
+        <SidebarAction
+          compact={compact}
+          primary
+          label={importing ? 'Importing...' : 'Import JSON'}
+          accessibleName="Import JSON"
+          icon={<Upload size={16} />}
           disabled={importing}
-          title={compact ? (importing ? 'Importing...' : 'Import JSON') : undefined}
-          className="w-full"
-        >
-          <span className="flex items-center justify-center gap-2">
-            <Upload size={16} />
-            {!compact && (importing ? 'Importing...' : 'Import JSON')}
-          </span>
-        </Button>
+          onClick={() => fileInputRef.current?.click()}
+        />
       </div>
 
       {/* Status Monitor */}
