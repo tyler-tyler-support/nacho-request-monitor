@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Nacho Request Monitor (MVP Refactor)",
+  "version": "0.1.0",
+  "description": "Monitor failed HTTP requests with X-Socrata-RequestId header",
+  "permissions": [
+    "webRequest",
+    "storage",
+    "tabs",
+    "alarms",
+    "cookies"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://support.socrata.com/hc/*",
+        "https://socrata.zendesk.com/auth/v2/login/signin*"
+      ],
+      "js": ["content-scripts/kb-auto-signin.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://tylertech.crm.dynamics.com/*"
+      ],
+      "js": ["content-scripts/dynamics-helper.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://socrata.zendesk.com/agent/filters/*"
+      ],
+      "js": ["content-scripts/zendesk-scraper.js"],
+      "run_at": "document_end"
+    }
+  ]
+}
