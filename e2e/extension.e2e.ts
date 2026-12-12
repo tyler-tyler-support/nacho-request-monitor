@@ -156,11 +156,27 @@ describe('popup (800px)', () => {
 
   it.each(['Settings', 'Roadmap'])('renders %s without horizontal overflow', async (label) => {
     await page.evaluate((l) => {
-      const btn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent || '').trim() === l);
+      const btn = [...document.querySelectorAll<HTMLElement>('button, forge-button, forge-icon-button')].find((b) => (b.getAttribute('aria-label') || b.textContent || '').trim() === l);
       (btn as HTMLElement).click();
     }, label);
     await new Promise((r) => setTimeout(r, 500));
     expect(await horizontalOverflow(page)).toEqual([]);
+  });
+
+  it('gives every Forge button exactly one tab stop and no nested interactive control (#75)', async () => {
+    await clickTab(page, 'requests');
+    const res = await page.evaluate(() => {
+      const hosts = [...document.querySelectorAll('forge-button, forge-icon-button')] as HTMLElement[];
+      return {
+        count: hosts.length,
+        nested: hosts.filter((h) => h.querySelector('button, a[href], input, select, textarea')).length,
+        // enabled hosts must be focusable once (the host itself)
+        unfocusable: hosts.filter((h) => !h.hasAttribute('disabled') && h.tabIndex !== 0).length,
+      };
+    });
+    expect(res.count).toBeGreaterThan(0);
+    expect(res.nested).toBe(0);
+    expect(res.unfocusable).toBe(0);
   });
 
   it('shows seeded case data on the Dashboard', async () => {
@@ -178,7 +194,7 @@ describe('capture settings persist in real extension storage (#11)', () => {
     const { page, issues } = await openPopup(800);
     try {
       await page.evaluate(() => {
-        const btn = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Settings');
+        const btn = [...document.querySelectorAll<HTMLElement>('button, forge-button, forge-icon-button')].find((b) => b.getAttribute('aria-label') === 'Settings');
         (btn as HTMLElement).click();
       });
       const inputFor = (label: string) =>
@@ -224,10 +240,10 @@ describe('log export in the real extension (#12)', () => {
           return original(b);
         };
       });
-      await page.evaluate(() => (document.querySelector('button[aria-label="Export logs"]') as HTMLElement).click());
-      await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Export'));
+      await page.evaluate(() => (document.querySelector('[aria-label="Export logs"]') as HTMLElement).click());
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>('button, forge-button, forge-icon-button')].some((b) => b.textContent?.trim() === 'Export'));
       await page.evaluate(() => {
-        [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!.click();
+        [...document.querySelectorAll<HTMLElement>('button, forge-button, forge-icon-button')].find((b) => b.textContent?.trim() === 'Export')!.click();
       });
       await page.waitForFunction(() => (window as unknown as { __blobs: Blob[] }).__blobs.length > 0);
       const text = await page.evaluate(() => (window as unknown as { __blobs: Blob[] }).__blobs[0].text());

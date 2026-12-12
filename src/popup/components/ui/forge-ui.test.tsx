@@ -28,10 +28,26 @@ describe('Forge-backed Button', () => {
     expect(host.getAttribute('theme')).toBe(theme);
   });
 
-  it('uses dense for sm size and disables the inner button', () => {
+  it('uses dense for sm size and marks the host disabled', () => {
     const { container } = render(<Button size="sm" disabled>x</Button>);
-    expect(container.querySelector('forge-button')!.hasAttribute('dense')).toBe(true);
-    expect(screen.getByRole('button')).toBeDisabled();
+    const host = container.querySelector('forge-button')!;
+    expect(host.hasAttribute('dense')).toBe(true);
+    expect(host.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('does not fire onClick while disabled', async () => {
+    const onClick = jest.fn();
+    render(<Button disabled onClick={onClick}>Save</Button>);
+    await userEvent.click(screen.getByText('Save'));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  // Forge v3 makes the host the button; a nested native <button> gave two tab stops and
+  // an axe nested-interactive violation (#75).
+  it('is the only interactive element: no nested native button', () => {
+    const { container } = render(<Button>Save</Button>);
+    expect(container.querySelector('forge-button button')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });
 

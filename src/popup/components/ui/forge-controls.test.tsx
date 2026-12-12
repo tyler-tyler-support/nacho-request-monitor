@@ -9,12 +9,21 @@ import { Dialog } from './Dialog';
 import { Tabs } from './Tabs';
 
 describe('IconButton', () => {
-  it('wraps a labelled native button in forge-icon-button and fires onClick', async () => {
+  it('is a labelled forge-icon-button host (no nested native button) and fires onClick', async () => {
     const onClick = jest.fn();
     const { container } = render(<IconButton label="Refresh" onClick={onClick}><svg /></IconButton>);
     expect(container.querySelector('forge-icon-button')).not.toBeNull();
+    expect(container.querySelector('forge-icon-button button')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(onClick).toHaveBeenCalled();
+  });
+
+  it('does not fire onClick while disabled', async () => {
+    const onClick = jest.fn();
+    const { container } = render(<IconButton label="Refresh" disabled onClick={onClick}><svg /></IconButton>);
+    expect(container.querySelector('forge-icon-button')!.hasAttribute('disabled')).toBe(true);
+    await userEvent.click(screen.getByLabelText('Refresh'));
+    expect(onClick).not.toHaveBeenCalled();
   });
 });
 
