@@ -167,3 +167,74 @@ describe('RequestsView filtering', () => {
     expect(screen.queryByText(/req-success-1/)).not.toBeInTheDocument();
   });
 });
+
+describe('RequestsView Clear Display / Restore Logs (#1, #2)', () => {
+  const T = 1_800_000_000_000;
+  const HOUR = 3_600_000;
+  const mk = (id: string, ts: number): LogEntry => ({ ...mockLogs[2], requestId: id, ts, status: 500, url: `https://example.com/api/${id}` });
+  const logsWith = (...entries: LogEntry[]) => entries;
+
+  const renderView = (logs: LogEntry[]) => {
+    const store = createTestStore();
+    const ui = (l: LogEntry[]) => (
+      <Provider store={store}>
+        <RequestsView logs={l} />
+      </Provider>
+    );
+    const utils = render(ui(logs));
+    return { store, rerender: (l: LogEntry[]) => utils.rerender(ui(l)) };
+  };
+
+  beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(T));
+  afterEach(() => jest.restoreAllMocks());
+
+  it('Clear Display hides earlier requests, keeps filters untouched and says how to get them back', () => {
+    const { store } = renderView(logsWith(mk('old-1', T - 1000), mk('old-2', T - 2000)));
+    expect(screen.getByText('old-1')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Display' }));
+
+    expect(screen.queryByText('old-1')).not.toBeInTheDocument();
+    expect(screen.getByText(/2 earlier requests hidden/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /show all/i })).toBeInTheDocument();
+    // the status chips are all still on
+    expect(store.getState().logs.filters.statuses).toEqual({ '2xx': true, '3xx': true, '4xx': true, '5xx': true });
+  });
+
+  it('shows requests that arrive after Clear Display', () => {
+    const { rerender } = renderView(logsWith(mk('old-1', T - 1000)));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Display' }));
+    rerender(logsWith(mk('old-1', T - 1000), mk('new-1', T + 500)));
+    expect(screen.getByText('new-1')).toBeInTheDocument();
+    expect(screen.queryByText('old-1')).not.toBeInTheDocument();
+  });
+
+  it('Restore Logs (24h) brings back the last 24 hours only', () => {
+    renderView(logsWith(mk('recent', T - HOUR), mk('ancient', T - 30 * HOUR)));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Display' }));
+    expect(screen.queryByText('recent')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Logs (24h)' }));
+
+    expect(screen.getByText('recent')).toBeInTheDocument();
+    expect(screen.queryByText('ancient')).not.toBeInTheDocument();
+    expect(screen.getByText(/1 earlier request hidden/i)).toBeInTheDocument();
+  });
+
+  it('Show all removes the cutoff and the banner', () => {
+    renderView(logsWith(mk('recent', T - HOUR), mk('ancient', T - 30 * HOUR)));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Display' }));
+    fireEvent.click(screen.getByRole('button', { name: /show all/i }));
+    expect(screen.getByText('recent')).toBeInTheDocument();
+    expect(screen.getByText('ancient')).toBeInTheDocument();
+    expect(screen.queryByText(/earlier request/i)).not.toBeInTheDocument();
+  });
+
+  it('does not reload the page when restoring', () => {
+    const reload = jest.fn();
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload } });
+    renderView(logsWith(mk('recent', T - HOUR)));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Logs (24h)' }));
+    expect(reload).not.toHaveBeenCalled();
+  });
+});

@@ -11,6 +11,8 @@ interface LogsState {
     direction: 'asc' | 'desc';
   };
   filters: FilterState;
+  /** Hide requests completed at or before this time (Clear Display / Restore Logs). null = show everything stored. */
+  displaySince?: number | null;
 }
 
 const initialState: LogsState = {
@@ -26,6 +28,7 @@ const initialState: LogsState = {
     methods: { GET: true, POST: true, PUT: true, DELETE: true, PATCH: true },
     urlPattern: '',
   },
+  displaySince: null,
 };
 
 const logsSlice = createSlice({
@@ -37,6 +40,7 @@ const logsSlice = createSlice({
     },
     setCurrentDomain: (state, action: PayloadAction<string | null>) => {
       state.currentDomain = action.payload;
+      state.displaySince = null;
     },
     setAvailableDomains: (state, action: PayloadAction<string[]>) => {
       state.availableDomains = action.payload;
@@ -50,13 +54,17 @@ const logsSlice = createSlice({
     setFilters: (state, action: PayloadAction<FilterState>) => {
       state.filters = action.payload;
     },
+    setDisplaySince: (state, action: PayloadAction<number | null>) => {
+      state.displaySince = action.payload;
+    },
   },
 });
 
-export const { setLogs, setCurrentDomain, setAvailableDomains, setSortConfig, setFilters } = logsSlice.actions;
+export const { setLogs, setCurrentDomain, setAvailableDomains, setSortConfig, setFilters, setDisplaySince } = logsSlice.actions;
 
 // Selectors
 export const selectLogs = (state: { logs: LogsState }) => state.logs.logs;
+export const selectDisplaySince = (state: { logs: LogsState }) => state.logs.displaySince ?? null;
 export const selectCurrentDomain = (state: { logs: LogsState }) => state.logs.currentDomain;
 export const selectAvailableDomains = (state: { logs: LogsState }) => state.logs.availableDomains;
 export const selectSortConfig = (state: { logs: LogsState }) => state.logs.sortConfig;

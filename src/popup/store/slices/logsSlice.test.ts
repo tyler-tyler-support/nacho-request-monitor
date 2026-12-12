@@ -4,6 +4,8 @@ import logsReducer, {
   setCurrentDomain,
   setSortConfig,
   setFilters,
+  setDisplaySince,
+  selectDisplaySince,
   selectFilteredAndSortedLogs,
   selectLogStats,
 } from './logsSlice';
@@ -60,6 +62,28 @@ describe('logsSlice', () => {
       errorCategory: 'rate-limit',
     },
   ];
+
+  describe('displaySince (Clear Display / Restore Logs)', () => {
+    it('defaults to null (show everything stored)', () => {
+      const state = logsReducer(undefined, { type: 'init' });
+      expect(selectDisplaySince({ logs: state })).toBeNull();
+    });
+
+    it('handles setDisplaySince and does not touch the filters', () => {
+      const before = logsReducer(undefined, { type: 'init' });
+      const state = logsReducer(before, setDisplaySince(123));
+      expect(selectDisplaySince({ logs: state })).toBe(123);
+      expect(state.filters).toEqual(before.filters);
+      expect(selectDisplaySince({ logs: logsReducer(state, setDisplaySince(null)) })).toBeNull();
+    });
+
+    it('resets when the current domain changes', () => {
+      let state = logsReducer(undefined, setCurrentDomain('a.example.com'));
+      state = logsReducer(state, setDisplaySince(123));
+      state = logsReducer(state, setCurrentDomain('b.example.com'));
+      expect(selectDisplaySince({ logs: state })).toBeNull();
+    });
+  });
 
   describe('reducer', () => {
     it('handles setLogs', () => {

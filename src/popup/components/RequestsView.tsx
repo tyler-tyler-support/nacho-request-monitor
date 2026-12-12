@@ -1,10 +1,18 @@
 import React, { useState, useMemo } from 'react';
 import { Copy, RotateCcw, Trash2 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
-import { setSortConfig, selectSortConfig, setFilters, selectFilters, selectCurrentDomain } from '../store/slices/logsSlice';
+import {
+  setSortConfig,
+  selectSortConfig,
+  selectFilters,
+  selectCurrentDomain,
+  setDisplaySince,
+  selectDisplaySince,
+} from '../store/slices/logsSlice';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './ui/Table';
 import { Badge } from './ui/Badge';
 import { Tabs } from './ui/Tabs';
+import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
 import { SelectField } from './ui/SelectField';
 import { Card } from './ui/Card';
@@ -25,6 +33,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
   const sortConfig = useAppSelector(selectSortConfig);
   const filters = useAppSelector(selectFilters);
   const currentDomain = useAppSelector(selectCurrentDomain);
+  const displaySince = useAppSelector(selectDisplaySince);
 
   const [requestType, setRequestType] = useState<RequestType>('errors');
   const [groupBy, setGroupBy] = useState<GroupBy>('none');
@@ -33,6 +42,9 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
   // Filter logs by request type AND Redux filters
   const filteredLogs = useMemo(() => {
     return logs.filter(log => {
+      // Clear Display / Restore Logs cutoff
+      if (displaySince !== null && log.ts <= displaySince) return false;
+
       // First apply tab filter (Errors/Success)
       let passesTabFilter = false;
       if (requestType === 'errors') {
@@ -65,7 +77,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
 
       return true;
     });
-  }, [logs, requestType, filters]);
+  }, [logs, requestType, filters, displaySince]);
 
   // Sort filtered logs
   const sortedLogs = useMemo(() => {
@@ -124,32 +136,17 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
     }
   };
 
-  const handleRestoreLogs = () => {
-    // Restore logs from last 24 hours from chrome.storage
-    chrome.storage.local.get(null, (items) => {
-      const allLogs: LogEntry[] = [];
-      const now = Date.now();
-      const dayAgo = now - 24 * 60 * 60 * 1000;
+  const DAY_MS = 24 * 60 * 60 * 1000;
 
-      Object.keys(items).forEach(key => {
-        if (key.startsWith('logs:')) {
-          const domainLogs = items[key] as LogEntry[];
-          allLogs.push(...domainLogs.filter(log => log.ts > dayAgo));
-        }
-      });
+  // Clear Display: hide everything captured so far; requests that arrive later still show. Stored logs and filters are untouched.
+  const handleClearDisplay = () => dispatch(setDisplaySince(Date.now()));
 
-      // This would need to dispatch to store, but for now just reload
-      window.location.reload();
-    });
-  };
+  // Restore Logs (24h): show the last 24 hours again.
+  const handleRestoreLogs = () => dispatch(setDisplaySince(Date.now() - DAY_MS));
 
-  const handleClearDisplay = () => {
-    // Clear the current display (but don't delete from storage)
-    dispatch(setFilters({
-      ...filters,
-      statuses: { '2xx': false, '3xx': false, '4xx': false, '5xx': false },
-    }));
-  };
+  const handleShowAll = () => dispatch(setDisplaySince(null));
+
+  const hiddenCount = displaySince === null ? 0 : logs.filter(log => log.ts <= displaySince).length;
 
   // Group logs if needed
   const groupedLogs = useMemo(() => {
@@ -216,6 +213,17 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ logs }) => {
       {/* Graph View */}
       {requestType === 'graph' && currentDomain && (
         <RequestDurationGraph currentDomain={currentDomain} logs={logs} />
+      )}
+
+      {displaySince !== null && (
+        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground px-1">
+          <span>
+            Showing requests since {formatLocalDateTime(displaySince)} — {hiddenCount} earlier request{hiddenCount === 1 ? '' : 's'} hidden
+          </span>
+          <Button size="sm" variant="outline" onClick={handleShowAll}>
+            Show all
+          </Button>
+        </div>
       )}
 
       {/* Table */}
