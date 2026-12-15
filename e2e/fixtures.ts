@@ -68,9 +68,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
               assignee: 'Alex Demo', customer: 'City of Demo', product: 'D&I', createdDate: new Date(t - i * d).toISOString(), createdTimestamp: t - i * d,
               modifiedDate: new Date(t - i * d).toISOString(), modifiedTimestamp: t - i * d, url: '#', lastScraped: t,
             })),
-            zendeskTicketList: [
-              { ticketId: '1', subject: 'Ticket 1', status: 'open', requester: 'Pat', organization: 'Org', assignee: 'Alex Demo', requested: new Date(t).toISOString(), requestedTimestamp: t, url: '#', lastScraped: t },
-            ],
           });
         },
         { t: now, d: DAY }

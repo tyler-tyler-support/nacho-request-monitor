@@ -36,34 +36,9 @@
     {
       "matches": [
         "https://support.socrata.com/hc/*",
-        "https://socrata.zendesk.com/auth/v2/login/signin*",
-        "https://tylertech.crm.dynamics.com/*",
-        "https://socrata.zendesk.com/agent/filters/*"
-      ],
-      "js": ["content-scripts/diagnostics.js"],
-      "run_at": "document_start",
-      "all_frames": true
-    },
-    {
-      "matches": [
-        "https://support.socrata.com/hc/*",
         "https://socrata.zendesk.com/auth/v2/login/signin*"
       ],
       "js": ["content-scripts/kb-auto-signin.js"],
-      "run_at": "document_end"
-    },
-    {
-      "matches": [
-        "https://tylertech.crm.dynamics.com/*"
-      ],
-      "js": ["content-scripts/dynamics-helper.js"],
-      "run_at": "document_end"
-    },
-    {
-      "matches": [
-        "https://socrata.zendesk.com/agent/filters/*"
-      ],
-      "js": ["content-scripts/zendesk-scraper.js"],
       "run_at": "document_end"
     }
   ]

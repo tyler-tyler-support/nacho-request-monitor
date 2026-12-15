@@ -44,10 +44,8 @@ const IMPLEMENTED: FeatureGroup[] = [
   {
     title: 'Cases & Integrations',
     items: [
-      'Dynamics CRM case scraping via content script',
-      'Zendesk ticket scraping via content script',
       'Direct Socrata SODA API case feed with scheduled refresh',
-      'Unified Cases tab merging all three sources with grouping, filtering, and staleness indicators',
+      'Cases tab over the Socrata feed with grouping and filtering',
     ],
   },
   {

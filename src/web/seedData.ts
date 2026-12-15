@@ -1,6 +1,5 @@
 import type { LogEntry } from '../shared/types/LogEntry';
 import type { SocrataCase } from '../shared/types/socrata';
-import type { ZendeskTicket } from '../shared/types/zendesk';
 
 export const DEMO_HOST = 'demo.data.socrata.com';
 export const OTHER_HOST = 'sample.data.socrata.com';
@@ -72,27 +71,11 @@ export const demoSocrataCases: SocrataCase[] = [
   mkCase(5, 'Active', 'Normal'),
 ];
 
-const mkTicket = (i: number, status: string): ZendeskTicket => ({
-  ticketId: `${40000 + i}`,
-  subject: `Demo ticket ${i}: export returns empty file`,
-  status,
-  requester: ['Pat Requester', 'Jordan Sample'][i % 2],
-  organization: ['City of Demo', 'County of Sample'][i % 2],
-  assignee: i % 2 ? 'Alex Demo' : 'Sam Sample',
-  requested: new Date(now - i * day).toISOString(),
-  requestedTimestamp: now - i * day,
-  url: '#',
-  lastScraped: now,
-});
-
-export const demoZendeskTickets: ZendeskTicket[] = [mkTicket(1, 'open'), mkTicket(2, 'pending'), mkTicket(3, 'solved')];
-
 export const defaultSeed = {
   local: {
     [`logs:${DEMO_HOST}`]: demoLogs,
     [`logs:${OTHER_HOST}`]: otherLogs,
     socrataCaseList: demoSocrataCases,
-    zendeskTicketList: demoZendeskTickets,
   },
   sync: {
     socrataCaseSettings: { enabled: true, refreshInterval: 15, apiEndpoint: '', lastFetch: now },

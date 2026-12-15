@@ -49,7 +49,7 @@ body:
         - Tools tab
         - Settings / themes
         - Sidebar / footer
-        - Content scripts (Dynamics, Zendesk, KB)
+        - Content scripts (KB)
         - Background service worker
         - Web demo / Pages
         - Build / CI

@@ -7,7 +7,6 @@ const extensionConfig = {
   entry: {
     background: './src/background/index.ts',
     popup: './src/popup/index.tsx',
-    'content-scripts/diagnostics': './src/diagnostics/index.ts',
   },
   output: {
     path: path.resolve(__dirname, 'dist'),

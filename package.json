@@ -16,8 +16,7 @@
     "lint:fix": "eslint src e2e --ext .ts,.tsx --fix",
     "type-check": "tsc --noEmit",
     "test:e2e": "npm run build:ext && playwright test",
-    "icons": "node scripts/generate-icons.js",
-    "capture:check": "node scripts/capture-check.js"
+    "icons": "node scripts/generate-icons.js"
   },
   "dependencies": {
     "@microlink/react-json-view": "^1.31.28",
