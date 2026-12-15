@@ -39,8 +39,7 @@
     --sidebar-ring: hsl(240 5.9% 10%);
     --radius: 0.5rem;
 
-    /* Forge tokens derived from the shared theme variables above, so every theme
-       (built-in, custom, light/dark via generateTheme) drives Forge components too. */
+    /* Forge tokens derived from the CSS variables above. */
     --forge-theme-brand: var(--primary);
     --forge-theme-on-brand: var(--primary-foreground);
     --forge-theme-primary: var(--primary);

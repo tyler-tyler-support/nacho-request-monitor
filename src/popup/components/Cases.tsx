@@ -188,9 +188,9 @@ export const Cases: React.FC = () => {
                 <span
                   className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${
                     item.priority === 'High'
-                      ? 'bg-red-500/10 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+                      ? 'bg-red-500/10 text-red-700'
                       : item.priority === 'Normal'
-                      ? 'bg-blue-500/10 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+                      ? 'bg-blue-500/10 text-blue-700'
                       : 'bg-secondary text-secondary-foreground'
                   }`}
                 >

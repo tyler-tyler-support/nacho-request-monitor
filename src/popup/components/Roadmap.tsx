@@ -61,7 +61,6 @@ const IMPLEMENTED: FeatureGroup[] = [
     title: 'Popup Platform',
     items: [
       'Dashboard with case/trend charts',
-      'Theming system with curated palettes plus a custom theme builder',
       'Cookie footer for quick session/CSRF copy and clearing',
       'Live system status indicator (status.socrata.com)',
       'KB auto sign-in content script',
@@ -128,7 +127,7 @@ export const Roadmap: React.FC = () => {
                   <li key={item} className="flex items-start gap-2 text-sm">
                     <CheckCircle2
                       size={16}
-                      className="flex-shrink-0 mt-0.5 text-green-600 dark:text-green-400"
+                      className="flex-shrink-0 mt-0.5 text-green-600"
                     />
                     <span>{item}</span>
                   </li>

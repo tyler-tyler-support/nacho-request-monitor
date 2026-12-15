@@ -68,7 +68,7 @@ Detail: `docs/architecture.md` (read when touching that area). Map:
 
 ## Storage Keys
 
-Full list: `docs/storage-keys.md`. `chrome.storage.local`: `logs:{hostname}`, `lastSeen:{hostname}`, `socrataCaseList`, `theme`, `customThemes`. `chrome.storage.sync`: `retentionDays`, `denylist`, `socrataCaseSettings`.
+Full list: `docs/storage-keys.md`. `chrome.storage.local`: `logs:{hostname}`, `lastSeen:{hostname}`, `socrataCaseList`. `chrome.storage.sync`: `retentionDays`, `denylist`, `socrataCaseSettings`.
 
 ## Guardrails
 

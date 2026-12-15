@@ -190,7 +190,7 @@ export const RequestDurationGraph: React.FC<RequestDurationGraphProps> = ({
 
               <div
                 className={`py-2 px-3 rounded-md ${
-                  data.isSignificant ? 'bg-red-50 dark:bg-red-950/20' : 'bg-muted/30'
+                  data.isSignificant ? 'bg-red-50' : 'bg-muted/30'
                 }`}
               >
                 {/* Endpoint name with badge */}

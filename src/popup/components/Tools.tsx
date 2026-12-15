@@ -271,8 +271,8 @@ export const Tools: React.FC = () => {
                       <span
                         className={`px-3 py-1 rounded-md text-sm font-semibold ${
                           result.valid
-                            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                            : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-red-100 text-red-800'
                         }`}
                       >
                         {result.valid ? '✓ Valid' : '✗ Invalid'}
@@ -284,12 +284,12 @@ export const Tools: React.FC = () => {
 
                     {result.errors.length > 0 && (
                       <div className="space-y-1">
-                        <h4 className="text-sm font-semibold text-red-600 dark:text-red-400 mb-2">
+                        <h4 className="text-sm font-semibold text-red-600 mb-2">
                           Errors ({result.errors.length})
                         </h4>
-                        <div className="bg-red-50 dark:bg-red-950/20 rounded-md p-3 max-h-48 overflow-y-auto">
+                        <div className="bg-red-50 rounded-md p-3 max-h-48 overflow-y-auto">
                           {result.errors.map((error, i) => (
-                            <div key={i} className="text-xs font-mono text-red-700 dark:text-red-300 mb-1">
+                            <div key={i} className="text-xs font-mono text-red-700 mb-1">
                               {error}
                             </div>
                           ))}
@@ -355,8 +355,8 @@ export const Tools: React.FC = () => {
 
             {/* Results */}
             {listerError && (
-              <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-md p-3">
-                <p className="text-sm text-red-700 dark:text-red-300">{listerError}</p>
+              <div className="bg-red-50 border border-red-200 rounded-md p-3">
+                <p className="text-sm text-red-700">{listerError}</p>
               </div>
             )}
 
