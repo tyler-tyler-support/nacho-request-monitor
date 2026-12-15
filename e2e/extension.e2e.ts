@@ -253,9 +253,17 @@ test.describe('Import JSON in the real extension (#66, #28)', () => {
       dialogs.push(d.message());
       void d.accept();
     });
+    // #101: a successful import calls window.location.reload(). Ending the test while that
+    // navigation is in flight aborts the popup.html request, which failOnPageIssues reports.
+    // Wait for the reloaded page to finish loading before the test (and fixture teardown) ends.
+    const reloaded = page.waitForEvent('load', { timeout: 10_000 }).catch(() => null);
     try {
       await page.locator('#sidebar-import-file').setInputFiles(file);
       await expect.poll(() => dialogs.length).toBeGreaterThan(0);
+      if (dialogs[0].startsWith('Imported')) {
+        await reloaded;
+        await page.locator('forge-tab-bar').first().waitFor();
+      }
     } finally {
       fs.rmSync(path.dirname(file), { recursive: true, force: true });
     }
