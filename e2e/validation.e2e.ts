@@ -206,9 +206,6 @@ test.describe('cookie footer and Clear Cookies against a local portal (#29)', ()
       await expect(popup.locator('body')).toContainText('sess-one');
       await expect(popup.locator('body')).toContainText('csrf-one');
 
-      // baseline "last seen" value (nothing in the app ever sets this from null, see the cookie-notice finding)
-      await worker.evaluate(() => chrome.storage.local.set({ lastSeenSession: 'sess-one' }));
-
       // rotate the session: footer shows the new value and highlights it as new
       session = 'sess-two';
       await tab.goto(`${origin}/rotate`);
