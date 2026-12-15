@@ -8,37 +8,12 @@
  * everything not named here (href, src, value, title, ...) is dropped.
  */
 
+import allowedLabels from './captureAllowedLabels.json';
+
 export const CAPTURE_FORMAT_VERSION = 1;
 
 /** Generic UI labels that carry no customer data. Whole-string, case-sensitive match. */
-export const CAPTURE_ALLOWED_LABELS: readonly string[] = [
-  'Save',
-  'Cancel',
-  'Close',
-  'Search',
-  'Filter',
-  'Refresh',
-  'Delete',
-  'New',
-  'Edit',
-  'Open',
-  'Submit',
-  'OK',
-  'Status',
-  'Subject',
-  'Requester',
-  'Assignee',
-  'Organization',
-  'Updated',
-  'Created',
-  'Priority',
-  'Owner',
-  'Title',
-  'Customer',
-  'Case Number',
-  'Created On',
-  'Modified On',
-];
+export const CAPTURE_ALLOWED_LABELS: readonly string[] = allowedLabels;
 
 /** Attributes whose values are structural selectors, not content. */
 export const CAPTURE_KEPT_ATTRS: readonly string[] = ['data-test-id', 'data-testid'];

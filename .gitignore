@@ -28,3 +28,6 @@ yarn-error.log*
 
 # Playwright
 test-results/
+
+# Raw diagnostics captures (unsanitized-by-review; never commit). Scrubbed fixtures go in fixtures/captures/
+captures-raw/
