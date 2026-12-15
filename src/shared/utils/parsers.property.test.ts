@@ -67,7 +67,7 @@ describe('export/import (properties)', () => {
     );
   });
 
-  it('CSV has one CRLF row per log plus header, and no cell starts with a formula character', () => {
+  it('CSV has one CRLF row per log plus header', () => {
     fc.assert(
       fc.property(fc.array(logArb, { maxLength: 6 }), (logs) => {
         const csv = buildCsvExport(logs, { includeCookies: true });
