@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CookieFooter } from './CookieFooter';
 
@@ -71,18 +71,48 @@ describe('CookieFooter (full)', () => {
     const { container } = render(<CookieFooter />);
     await screen.findByText('rotated-session');
     expect(container.querySelector('.bg-primary\\/10')).not.toBeNull();
-    // the new value is recorded as seen
-    await waitFor(() => expect(setMock).toHaveBeenCalledWith({ lastSeenSession: 'rotated-session' }));
+    // not recorded as seen until the user copies it
+    expect(setMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: /Session:/ }));
     await waitFor(() => expect(container.querySelector('.bg-primary\\/10')).toBeNull());
+    expect(setMock).toHaveBeenCalledWith({ lastSeenSession: 'rotated-session' });
   });
 
-  it('does not flag the very first value as new', async () => {
-    storage = { 'logs:a.example.gov': logs({ ts: 1, sessionCookie: 'first-session', csrfToken: null }) };
+  it('keeps a changed value marked across polls until it is copied (#105)', async () => {
+    jest.useFakeTimers({ advanceTimers: true });
+    try {
+      storage = {
+        lastSeenSession: 'previous-session',
+        lastSeenCsrf: 'previous-csrf',
+        'logs:a.example.gov': logs({ ts: 1, sessionCookie: 'rotated-session', csrfToken: 'rotated-csrf' }),
+      };
+      const { container } = render(<CookieFooter />);
+      await screen.findByText('rotated-session');
+      expect(container.querySelectorAll('.bg-primary\\/10')).toHaveLength(2);
+      await act(async () => { jest.advanceTimersByTime(11_000); });
+      expect(container.querySelectorAll('.bg-primary\\/10')).toHaveLength(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('records the first value seen as the baseline without flagging it (#105)', async () => {
+    storage = { 'logs:a.example.gov': logs({ ts: 1, sessionCookie: 'first-session', csrfToken: 'first-csrf' }) };
     const { container } = render(<CookieFooter />);
     await screen.findByText('first-session');
     expect(container.querySelector('.bg-primary\\/10')).toBeNull();
-    expect(setMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(storage).toMatchObject({ lastSeenSession: 'first-session', lastSeenCsrf: 'first-csrf' }));
+  });
+
+  it('flags a value that rotates after the baseline was recorded (#105)', async () => {
+    storage = { 'logs:a.example.gov': logs({ ts: 1, sessionCookie: 'first-session', csrfToken: null }) };
+    const first = render(<CookieFooter />);
+    await waitFor(() => expect(storage.lastSeenSession).toBe('first-session'));
+    first.unmount();
+    storage['logs:a.example.gov'] = logs({ ts: 2, sessionCookie: 'second-session', csrfToken: null });
+    const { container } = render(<CookieFooter />);
+    await screen.findByText('second-session');
+    expect(container.querySelector('.bg-primary\\/10')).not.toBeNull();
   });
 });
 

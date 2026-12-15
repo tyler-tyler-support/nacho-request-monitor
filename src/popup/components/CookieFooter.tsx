@@ -74,11 +74,11 @@ export const CookieFooter: React.FC<CookieFooterProps> = ({ compact = false }) =
         csrfIsNew,
       });
 
-      // Store as seen if new
-      if (sessionIsNew && mostRecentSession) {
+      // First value ever seen becomes the baseline. A changed value stays marked as new until it is copied.
+      if (mostRecentSession !== null && lastSeenSession === null) {
         await chrome.storage.local.set({ lastSeenSession: mostRecentSession });
       }
-      if (csrfIsNew && mostRecentCsrf) {
+      if (mostRecentCsrf !== null && lastSeenCsrf === null) {
         await chrome.storage.local.set({ lastSeenCsrf: mostRecentCsrf });
       }
     } catch (error) {
