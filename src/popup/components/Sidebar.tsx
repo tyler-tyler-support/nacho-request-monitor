@@ -159,7 +159,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, compac
       )}
 
       {/* Navigation */}
-      <div className="flex-1 py-4">
+      <div className={`flex-1 ${compact ? 'py-2' : 'py-4'}`}>
         {!compact && (
           <div className="px-3 mb-2">
             <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-3">
@@ -230,7 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, compac
       </div>
 
       {/* Status Monitor */}
-      <div className={`${compact ? 'px-2 py-3 flex justify-center' : 'px-4 py-3'} border-t border-border`}>
+      <div className={`${compact ? 'px-2 py-2 flex justify-center' : 'px-4 py-3'} border-t border-border`}>
         <StatusMonitor compact={compact} />
       </div>
 

@@ -307,6 +307,15 @@ test.describe('full-tab layout (1400px)', () => {
   });
 });
 
+test.describe('compact sidebar (#114)', () => {
+  test('fits the 600px popup without a vertical scrollbar', async ({ openPopup }) => {
+    const page = await openPopup(800);
+    await page.setViewportSize({ width: 800, height: 600 });
+    const m = await page.locator('nav').first().evaluate((n) => ({ scroll: n.scrollHeight, client: n.clientHeight }));
+    expect(m.scroll, JSON.stringify(m)).toBeLessThanOrEqual(m.client);
+  });
+});
+
 test.describe('layout sweep (#83)', () => {
   for (const width of [800, 1400]) {
     for (const view of [...NAV_TABS, 'Settings', 'Roadmap']) {
