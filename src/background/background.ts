@@ -3,6 +3,7 @@ import type { LogEntry } from '../shared/types';
 import { SocrataCaseService } from './services/SocrataCaseService';
 import { parseSocrataRequest } from '@shared/utils/socrataRequest';
 import { badgeTextForDomain, BADGE_COLOR, type BadgeDeps } from './services/BadgeService';
+import { createToolboxBridge, BRIDGE_STORAGE_KEY } from './services/ToolboxBridge';
 import { DEFAULT_SOCRATA_SETTINGS, type SocrataCaseSettings } from '../shared/types';
 
 const DEFAULTS = {
@@ -252,6 +253,24 @@ chrome.webRequest.onBeforeRequest.addListener(
   { urls: ['<all_urls>'] }
 );
 
+// Push Socrata login to the local Socrata Toolbox portal (flag cached; default on)
+let bridgeEnabled = true;
+chrome.storage.local
+  .get(BRIDGE_STORAGE_KEY)
+  .then((res) => {
+    if (res[BRIDGE_STORAGE_KEY] === false) bridgeEnabled = false;
+  })
+  .catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[BRIDGE_STORAGE_KEY]) {
+    bridgeEnabled = changes[BRIDGE_STORAGE_KEY].newValue !== false;
+  }
+});
+const toolboxBridge = createToolboxBridge({
+  fetchFn: (url, init) => fetch(url, init),
+  isEnabled: () => bridgeEnabled,
+});
+
 // Capture cookies from request headers
 chrome.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
@@ -281,6 +300,8 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
           cookies,
           timestamp: Date.now(),
         });
+
+        void toolboxBridge.push(reqUrl.hostname, cookieHeader.value);
       }
     } catch (err) {
       console.error('Error capturing cookies:', err);
