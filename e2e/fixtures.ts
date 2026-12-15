@@ -61,6 +61,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       await worker.evaluate(
         async ({ t, d }) => {
           await chrome.storage.local.set({
+            // keep the Toolbox bridge from calling a real portal on 127.0.0.1:5173 during e2e
+            bridgeToToolbox: false,
             'logs:demo.data.socrata.com': [
               { url: 'https://demo.data.socrata.com/api/views/abcd-1002/rows.json', method: 'GET', status: 404, ts: t, requestId: 'r1', domain: 'demo.data.socrata.com', duration: 194, sessionCookie: null, csrfToken: null, apiVersion: 'v2.1', resourceType: 'view', operation: 'read', format: 'json', errorCategory: 'client' },
             ],
