@@ -11,7 +11,6 @@ const DAY = 86_400_000;
  * and remove it when that issue is fixed.
  */
 const KNOWN_NOISE: { issue: number; pattern: RegExp }[] = [
-  { issue: 109, pattern: /The width\(0\) and height\(0\) of chart should be greater than 0/ },
 ];
 const IGNORED_HOSTS = ['status.socrata.com'];
 

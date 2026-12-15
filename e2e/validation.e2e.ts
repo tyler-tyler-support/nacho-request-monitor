@@ -236,6 +236,30 @@ test.describe('cookie footer and Clear Cookies against a local portal (#29)', ()
 // #31 Dashboard numbers vs a known dataset
 // ---------------------------------------------------------------------------------------------------------------------
 test.describe('Dashboard against a known case dataset (#31)', () => {
+  test('a large feed mounts every chart at a non-zero size (#109)', async ({ worker, openPopup }) => {
+    const now = Date.now();
+    const DAYS = 24 * 60 * 60 * 1000;
+    const cases = Array.from({ length: 1000 }, (_, i) => {
+      const t = now - (i % 400) * DAYS;
+      return {
+        caseId: `b${i}`, caseNumber: `BIG-${i}`, title: `Case ${i}`, status: ['Active', 'Pending', 'Closed'][i % 3], priority: 'Normal',
+        assignee: `Agent ${i % 12}`, customer: 'X', product: 'P', createdDate: new Date(t).toISOString(), createdTimestamp: t,
+        modifiedDate: new Date(t).toISOString(), modifiedTimestamp: t, url: '#', lastScraped: now,
+      };
+    });
+    const prev = await worker.evaluate(() => chrome.storage.local.get('socrataCaseList').then((r) => r.socrataCaseList));
+    await worker.evaluate((c) => chrome.storage.local.set({ socrataCaseList: c }), cases);
+    const page = await openPopup(1400);
+    try {
+      await clickTab(page, 'dashboard');
+      await page.locator('input[aria-label="Date range value"]').fill('3');
+      await page.locator('select[aria-label="Date range unit"]').selectOption('month');
+      await expect(page.locator('.recharts-surface').first()).toBeVisible();
+    } finally {
+      await worker.evaluate((c) => (c ? chrome.storage.local.set({ socrataCaseList: c }) : chrome.storage.local.remove('socrataCaseList')), prev);
+    }
+  });
+
   test('open count, per-assignee tiles and date-range filtering match the dataset', async ({ worker, openPopup }) => {
     const now = Date.now();
     // [ageDays, status, assignee]
