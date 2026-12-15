@@ -11,7 +11,12 @@ import {
   detectScraper,
   probeSelectors,
 } from '../shared/utils/captureFormat';
-import { SCRAPER_HEALTH_KEY, ScraperHealth, updateHealth } from '../shared/utils/scraperHealth';
+import {
+  HEALTH_GRACE_MS,
+  ScraperHealth,
+  scraperHealthKey,
+  updateHealth,
+} from '../shared/utils/scraperHealth';
 
 export const CAPTURE_MESSAGE = 'captureDiagnostics';
 const MAX_BUFFERED_ERRORS = 20;
@@ -45,14 +50,26 @@ export interface CaptureResponse {
   capture: DiagnosticsCapture;
 }
 
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return '[unprintable]';
+  }
+}
+
 export function installCapture(win: CaptureWindow, chromeApi: CaptureChrome) {
   const errors: string[] = [];
 
   (['error', 'warn'] as const).forEach((level) => {
     const original = win.console[level].bind(win.console);
     win.console[level] = (...args: unknown[]) => {
-      errors.push(args.map(String).join(' '));
-      if (errors.length > MAX_BUFFERED_ERRORS) errors.shift();
+      try {
+        errors.push(args.map(safeString).join(' '));
+        if (errors.length > MAX_BUFFERED_ERRORS) errors.shift();
+      } catch {
+        // Diagnostics must never break the page's own logging.
+      }
       original(...args);
     };
   });
@@ -89,16 +106,17 @@ export function installCapture(win: CaptureWindow, chromeApi: CaptureChrome) {
   const checkHealth = async (now: Date = new Date()) => {
     const p = probe();
     if (!p) return;
-    if (!p.anyMatch && win.top !== win) return;
-    const stored = await chromeApi.storage.local.get(SCRAPER_HEALTH_KEY);
-    const all = (stored[SCRAPER_HEALTH_KEY] ?? {}) as Record<string, ScraperHealth>;
-    all[p.scraper] = updateHealth(
-      all[p.scraper],
+    if (!p.anyMatch && (win.top !== win || !SCRAPER_PROBES[p.scraper].reportsFailures)) return;
+    const key = scraperHealthKey(p.scraper);
+    const stored = await chromeApi.storage.local.get(key);
+    const next = updateHealth(
+      stored[key] as ScraperHealth | undefined,
       p.results,
       SCRAPER_PROBES[p.scraper].primary,
-      now.toISOString()
+      now.toISOString(),
+      HEALTH_GRACE_MS
     );
-    await chromeApi.storage.local.set({ [SCRAPER_HEALTH_KEY]: all });
+    await chromeApi.storage.local.set({ [key]: next });
   };
 
   return { checkHealth };

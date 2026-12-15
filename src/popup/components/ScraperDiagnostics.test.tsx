@@ -24,7 +24,14 @@ const setup = async (opts: { health?: unknown; response?: unknown; tabs?: unknow
     storage: {
       ...(global as any).chrome?.storage,
       local: {
-        get: jest.fn(async () => (opts.health ? { scraperHealth: opts.health } : {})),
+        get: jest.fn(async () =>
+          Object.fromEntries(
+            Object.entries((opts.health ?? {}) as Record<string, unknown>).map(([k, v]) => [
+              `scraperHealth:${k}`,
+              v,
+            ])
+          )
+        ),
       },
     },
     tabs: {

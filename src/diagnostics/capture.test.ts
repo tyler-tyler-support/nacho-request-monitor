@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { installCapture } from './capture';
-import { SCRAPER_HEALTH_KEY } from '../shared/utils/scraperHealth';
+import { scraperHealthKey } from '../shared/utils/scraperHealth';
 
 type Listener = (msg: unknown, sender: unknown, send: (r: unknown) => void) => boolean | void;
 
@@ -94,7 +94,7 @@ describe('installCapture', () => {
     installCapture(win as never, c.api as never);
     const capture = c.send({ type: 'captureDiagnostics' }).mock.calls[0][0].capture;
     expect(capture.requests).toEqual([
-      { path: '/api/v2/views/:n/tickets', queryKeys: [], status: 200 },
+      { path: '/api/v2/views/:x/tickets', queryKeys: [], status: 200 },
     ]);
   });
 
@@ -103,8 +103,7 @@ describe('installCapture', () => {
     const c = makeChrome();
     const { checkHealth } = installCapture(win as never, c.api as never);
     await checkHealth(new Date('2026-01-01T00:00:00.000Z'));
-    const health = (c.store[SCRAPER_HEALTH_KEY] as Record<string, { lastSuccess?: string }>)
-      .zendesk;
+    const health = c.store[scraperHealthKey('zendesk')] as { lastSuccess?: string };
     expect(health.lastSuccess).toBe('2026-01-01T00:00:00.000Z');
   });
 
@@ -115,5 +114,40 @@ describe('installCapture', () => {
     const { checkHealth } = installCapture(win as never, c.api as never);
     await checkHealth();
     expect(c.api.storage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('does not record a failure for scrapers that legitimately find nothing (KB signed in)', async () => {
+    const win = makeWin('https://support.socrata.com/hc/en-us', '<p>signed in</p>');
+    const c = makeChrome();
+    const { checkHealth } = installCapture(win as never, c.api as never);
+    await checkHealth();
+    expect(c.api.storage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('keeps health for other scrapers untouched (one key per scraper)', async () => {
+    const win = makeWin(ZD_URL, ROWS);
+    const c = makeChrome({
+      [scraperHealthKey('kb')]: {
+        lastChecked: 'x',
+        matched: [],
+        failed: [],
+        failedSinceSuccess: [],
+      },
+    });
+    const { checkHealth } = installCapture(win as never, c.api as never);
+    await checkHealth();
+    expect(Object.keys(c.api.storage.local.set.mock.calls[0][0])).toEqual([
+      scraperHealthKey('zendesk'),
+    ]);
+  });
+
+  it('never breaks the caller when a console argument cannot be stringified', () => {
+    const win = makeWin(ZD_URL, ROWS);
+    const original = win.console.error;
+    const c = makeChrome();
+    installCapture(win as never, c.api as never);
+    const bare = Object.create(null);
+    expect(() => win.console.error('[Zendesk Scraper] bad', bare)).not.toThrow();
+    expect(original).toHaveBeenCalledWith('[Zendesk Scraper] bad', bare);
   });
 });

@@ -25,6 +25,29 @@ const ZD_TABLE = `
     </tr>
   </tbody></table>`;
 
+describe('SCRAPER_PROBES', () => {
+  it('probes the Dynamics timeline selectors the helper depends on', () => {
+    const sel = SCRAPER_PROBES.dynamics.selectors;
+    expect(sel).toEqual(
+      expect.arrayContaining([
+        'h3[aria-label="Timeline"]',
+        'a#TL_LoadMoreRecordsnotescontrol',
+        'button[aria-label="View more"]',
+        'button[data-id="notescontrol-action_bar_add_command"]',
+      ])
+    );
+  });
+
+  it('probes the Zendesk requester/organization cells', () => {
+    expect(SCRAPER_PROBES.zendesk.selectors).toContain('td[aria-label]');
+  });
+
+  it('does not report KB absence as a failure (signed-in pages have no sign-in links)', () => {
+    expect(SCRAPER_PROBES.kb.reportsFailures).toBe(false);
+    expect(SCRAPER_PROBES.zendesk.reportsFailures).toBe(true);
+  });
+});
+
 describe('detectScraper', () => {
   it('maps URLs to a scraper id', () => {
     expect(detectScraper('https://socrata.zendesk.com/agent/filters/123')).toBe('zendesk');
@@ -51,22 +74,37 @@ describe('probeSelectors', () => {
 });
 
 describe('requestShape', () => {
-  it('drops origin, query values, hash, and collapses id-like segments', () => {
+  it('drops origin, query values, hash, and masks entity ids', () => {
     expect(
       requestShape(
         'https://tylertech.crm.dynamics.com/api/data/v9.2/incidents(3f2504e0-4f89-41d3-9a0c-0305e82c3301)?$select=title&$top=5#x',
         200
       )
     ).toEqual({
-      path: '/api/data/v9.2/incidents(:guid)',
+      path: '/api/data/v9.2/incidents(:id)',
       queryKeys: ['$select', '$top'],
       status: 200,
     });
   });
 
-  it('collapses numeric segments', () => {
+  it('masks numeric segments', () => {
     expect(requestShape('https://x.test/api/v2/tickets/9876543.json', 404).path).toBe(
-      '/api/v2/tickets/:n.json'
+      '/api/v2/tickets/:x'
+    );
+  });
+
+  it('masks any segment that is not a known API word, so names and emails never leak', () => {
+    const { path } = requestShape(
+      'https://x.test/api/v2/users/jane.doe%40acme.com/organizations/acme-corp/tickets',
+      200
+    );
+    expect(path).toBe('/api/v2/users/:x/organizations/:x/tickets');
+    expect(path).not.toMatch(/jane|acme/);
+  });
+
+  it('keeps known entity names case-insensitively and a .json suffix on known words', () => {
+    expect(requestShape('https://x.test/API/V2/Tickets.json', 200).path).toBe(
+      '/API/V2/Tickets.json'
     );
   });
 
@@ -80,13 +118,23 @@ describe('requestShape', () => {
 });
 
 describe('sanitizeConsoleMessage', () => {
-  it('scrubs ids and emails and caps length', () => {
-    const msg = sanitizeConsoleMessage(
-      `[Zendesk Scraper] Error for jane@acme.com case 123456789 ${'x'.repeat(500)}`
+  it('keeps the [Tag] prefix and known words, masks everything else', () => {
+    expect(sanitizeConsoleMessage('[Zendesk Scraper] Error parsing row 3: boom')).toBe(
+      '[Zendesk Scraper] Error parsing row 3: xxxx'
     );
-    expect(msg).not.toMatch(/jane|acme|123456789/);
+  });
+
+  it('masks names, subjects and emails and caps length', () => {
+    const msg = sanitizeConsoleMessage(
+      `[Zendesk Scraper] Error for Jane Doe jane@acme.com case 123456789 'Login broken' ${'x'.repeat(500)}`
+    );
+    expect(msg).not.toMatch(/Jane|Doe|acme|123456789|Login|broken/);
     expect(msg.length).toBeLessThanOrEqual(200);
-    expect(msg.startsWith('[Zendesk Scraper]')).toBe(true);
+    expect(msg.startsWith('[Zendesk Scraper] Error')).toBe(true);
+  });
+
+  it('keeps error class names', () => {
+    expect(sanitizeConsoleMessage('TypeError: Acme exploded')).toBe('TypeError: xxxx xxxxxxxx');
   });
 });
 
@@ -132,10 +180,8 @@ describe('buildCapture', () => {
         },
       ],
     });
-    expect(c.consoleErrors).toEqual(['[Zendesk Scraper] Error parsing row 3: boom']);
-    expect(c.requests).toEqual([
-      { path: '/api/v2/tickets/:n.json', queryKeys: ['x'], status: 200 },
-    ]);
+    expect(c.consoleErrors).toEqual(['[Zendesk Scraper] Error parsing row 3: xxxx']);
+    expect(c.requests).toEqual([{ path: '/api/v2/tickets/:x', queryKeys: ['x'], status: 200 }]);
   });
 
   it('aggregates a redaction report', () => {

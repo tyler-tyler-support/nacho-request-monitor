@@ -8,7 +8,7 @@ import {
   SkeletonNode,
   emptyRedactionReport,
   sanitizeElement,
-  scrubToken,
+  maskText,
   DEFAULT_MAX_NODES,
 } from './captureSanitizer';
 
@@ -25,6 +25,11 @@ export interface ScraperProbe {
   roots: string[];
   /** Any one of these matching counts as a healthy scrape (see scraperHealth). */
   primary: string[];
+  /**
+   * False when the scraper legitimately finds nothing on normal pages (KB sign-in links exist
+   * only when signed out), so absence must not be recorded as a failure.
+   */
+  reportsFailures: boolean;
   /** Selectors the content script depends on; match counts are reported. */
   selectors: string[];
 }
@@ -35,6 +40,7 @@ export const SCRAPER_PROBES: Record<ScraperId, ScraperProbe> = {
     urlPattern: /^https:\/\/socrata\.zendesk\.com\/agent\/filters\//,
     roots: ['tbody[data-test-id="generic-table-body"]'],
     primary: ['tr[data-test-id="generic-table-row"]'],
+    reportsFailures: true,
     selectors: [
       'tbody[data-test-id="generic-table-body"]',
       'tr[data-test-id="generic-table-row"]',
@@ -43,13 +49,15 @@ export const SCRAPER_PROBES: Record<ScraperId, ScraperProbe> = {
       'td[data-test-id="ticket-table-cells-status"] span[aria-label]',
       'td[data-test-id="generic-table-cells-date"] time',
       'td[data-test-id="ticket-table-cells-assignee"]',
+      'td[aria-label]',
     ],
   },
   dynamics: {
     label: 'Dynamics CRM helper',
     urlPattern: /^https:\/\/tylertech\.crm\.dynamics\.com\//,
-    roots: ['.ag-root-wrapper', 'section[data-id]'],
+    roots: ['.ag-root-wrapper', 'section[data-id]', 'div[id*="timeline_record_content"]'],
     primary: ['.ag-row:not(.ag-header-row)', 'section[data-id]'],
+    reportsFailures: true,
     selectors: [
       '.ag-root-wrapper',
       '.ag-row:not(.ag-header-row)',
@@ -58,6 +66,11 @@ export const SCRAPER_PROBES: Record<ScraperId, ScraperProbe> = {
       'h1',
       'h2[data-id^="header"]',
       'button.ms-Link',
+      'h3[aria-label="Timeline"]',
+      'a#TL_LoadMoreRecordsnotescontrol',
+      'button[aria-label="View more"]',
+      'button[data-id="notescontrol-action_bar_add_command"]',
+      'div[id*="timeline_record_content"][id*="timeline_field_description"]',
     ],
   },
   kb: {
@@ -66,6 +79,7 @@ export const SCRAPER_PROBES: Record<ScraperId, ScraperProbe> = {
       /^https:\/\/(support\.socrata\.com\/hc\/|socrata\.zendesk\.com\/auth\/v2\/login\/signin)/,
     roots: ['form'],
     primary: ['a.login[data-auth-action="signin"]', 'a.switch_link.role.agent'],
+    reportsFailures: false,
     selectors: ['a.login[data-auth-action="signin"]', 'a.switch_link.role.agent'],
   },
 };
@@ -99,14 +113,56 @@ export interface RequestShape {
   status: number;
 }
 
+/** Path words that are API vocabulary, not customer data. Anything else becomes `:x`. */
+const ALLOWED_PATH_WORDS = new Set([
+  'api',
+  'data',
+  'odata',
+  'agent',
+  'filters',
+  'lotus',
+  'sessions',
+  'requests',
+  'events',
+  'search',
+  'count',
+  'export',
+  'incremental',
+  'resource',
+  'resources',
+  'tickets',
+  'ticket',
+  'views',
+  'users',
+  'organizations',
+  'comments',
+  'audits',
+  'incidents',
+  'annotations',
+  'activitypointers',
+  'systemusers',
+  'accounts',
+  'contacts',
+  'cases',
+  'metadata',
+  'batch',
+]);
+
+function maskSegment(segment: string): string {
+  if (segment === '') return segment;
+  if (/^v\d+(\.\d+)?$/i.test(segment)) return segment;
+  const m = /^([A-Za-z_]+)(\([^)]*\))?(\.json)?$/.exec(segment);
+  if (m && ALLOWED_PATH_WORDS.has(m[1].toLowerCase())) {
+    return m[1] + (m[2] ? '(:id)' : '') + (m[3] ?? '');
+  }
+  return ':x';
+}
+
 export function requestShape(url: string, status: number): RequestShape {
   try {
     const u = new URL(url);
-    const path = u.pathname
-      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':guid')
-      .replace(/\d{5,}/g, ':n');
     return {
-      path,
+      path: u.pathname.split('/').map(maskSegment).join('/'),
       queryKeys: Array.from(new Set(u.searchParams.keys())),
       status,
     };
@@ -115,8 +171,56 @@ export function requestShape(url: string, status: number): RequestShape {
   }
 }
 
+/** Words from the scrapers' own message templates; everything else in a message is masked. */
+const ALLOWED_MESSAGE_WORDS = new Set([
+  'error',
+  'parsing',
+  'row',
+  'rows',
+  'saving',
+  'ticket',
+  'tickets',
+  'case',
+  'cases',
+  'not',
+  'found',
+  'failed',
+  'to',
+  'reading',
+  'null',
+  'undefined',
+  'of',
+  'properties',
+  'cannot',
+  'read',
+  'no',
+  'table',
+  'with',
+  'for',
+  'the',
+  'in',
+  'warning',
+]);
+
+function maskMessageToken(token: string): string {
+  const core = token.replace(/[:,.;]+$/, '');
+  const tail = token.slice(core.length);
+  const keep =
+    ALLOWED_MESSAGE_WORDS.has(core.toLowerCase()) ||
+    /^[A-Za-z]*Error$/.test(core) ||
+    /^\d{1,4}$/.test(core);
+  return (keep ? core : maskText(core)) + tail;
+}
+
+/** Keep the `[Tag]` prefix and known words; mask every other word (default-deny). */
 export function sanitizeConsoleMessage(message: string): string {
-  return scrubToken(message).slice(0, MAX_MESSAGE_LENGTH);
+  const prefix = /^\[[A-Za-z ]{1,40}\]/.exec(message)?.[0] ?? '';
+  const rest = message
+    .slice(prefix.length)
+    .split(/(\s+)/)
+    .map((tok) => (tok === '' || /^\s+$/.test(tok) ? tok : maskMessageToken(tok)))
+    .join('');
+  return (prefix + rest).slice(0, MAX_MESSAGE_LENGTH);
 }
 
 export interface DiagnosticsCapture {

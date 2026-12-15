@@ -13,7 +13,7 @@
 - `customThemes` — user-defined popup themes
 - `lastSeenSession`, `lastSeenCsrf` — cookie footer's last-copied values
 - `theme` — active theme name
-- `scraperHealth` — `{[dynamics|zendesk|kb]: {lastChecked, lastSuccess, matched, failed, failedSinceSuccess}}`, written by `content-scripts/diagnostics.js`, shown in Settings → Scraper health
+- `scraperHealth:{dynamics|zendesk|kb}` — one key per scraper, `{lastChecked, lastSuccess, matched, failed, failedSinceSuccess}`, written by `content-scripts/diagnostics.js`, shown in Settings → Scraper health
 
 **`chrome.storage.sync`**
 - `retentionDays` (default 7), `denylist` (array of lower-case hostnames; both edited in Settings → Capture)

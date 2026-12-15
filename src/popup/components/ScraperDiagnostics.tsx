@@ -6,7 +6,7 @@ import {
   diagnosticsFilename,
   type DiagnosticsCapture,
 } from '@shared/utils/captureFormat';
-import { SCRAPER_HEALTH_KEY, ScraperHealth } from '@shared/utils/scraperHealth';
+import { ScraperHealth, scraperHealthKey } from '@shared/utils/scraperHealth';
 import { downloadText } from '../utils/download';
 import { Alert } from './ui/Alert';
 import { Button } from './ui/Button';
@@ -24,8 +24,16 @@ export const ScraperDiagnostics: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    chrome.storage.local.get(SCRAPER_HEALTH_KEY).then((stored) => {
-      if (active) setHealth((stored[SCRAPER_HEALTH_KEY] as Record<string, ScraperHealth>) ?? {});
+    chrome.storage.local.get(SCRAPER_IDS.map(scraperHealthKey)).then((stored) => {
+      if (!active) return;
+      setHealth(
+        Object.fromEntries(
+          SCRAPER_IDS.filter((id) => stored[scraperHealthKey(id)]).map((id) => [
+            id,
+            stored[scraperHealthKey(id)] as ScraperHealth,
+          ])
+        )
+      );
     });
     return () => {
       active = false;
