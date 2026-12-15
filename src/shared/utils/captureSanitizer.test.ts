@@ -69,6 +69,11 @@ describe('sanitizeElement', () => {
     });
   });
 
+  it('keeps col-id (a grid column name the Dynamics scraper keys on) but still masks other attributes', () => {
+    const { skeleton } = sanitizeElement(html('<div class="ag-cell" col-id="statuscode" data-customer="Acme Corp"></div>'));
+    expect(skeleton.attrs).toEqual({ 'col-id': 'statuscode', 'data-customer': 'xxxx xxxx' });
+  });
+
   it('drops non-structural attributes such as href, value, src, title', () => {
     const { skeleton } = sanitizeElement(
       html('<a href="https://x.test/?token=abc" title="t" value="v" src="s">link</a>')

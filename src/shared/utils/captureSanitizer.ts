@@ -16,7 +16,7 @@ export const CAPTURE_FORMAT_VERSION = 1;
 export const CAPTURE_ALLOWED_LABELS: readonly string[] = allowedLabels;
 
 /** Attributes whose values are structural selectors, not content. */
-export const CAPTURE_KEPT_ATTRS: readonly string[] = ['data-test-id', 'data-testid'];
+export const CAPTURE_KEPT_ATTRS: readonly string[] = ['data-test-id', 'data-testid', 'col-id'];
 
 const SKIPPED_TAGS = new Set(['script', 'style', 'noscript', 'template']);
 

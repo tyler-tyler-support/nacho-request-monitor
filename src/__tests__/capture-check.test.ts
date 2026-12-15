@@ -46,6 +46,11 @@ describe('checkText', () => {
     expect(checkText(cap())).toEqual({ ok: true, findings: [] });
   });
 
+  it('accepts the kept col-id attribute', () => {
+    const skeletons = [{ selector: '.ag-root-wrapper', skeleton: { tag: 'div', attrs: { 'col-id': 'statuscode' } } }];
+    expect(checkText(cap({ skeletons }))).toEqual({ ok: true, findings: [] });
+  });
+
   it('keeps allow-listed labels as text', () => {
     const c = cap({ skeletons: [{ selector: 's', skeleton: { tag: 'button', text: 'Save' } }] });
     expect(checkText(c).ok).toBe(true);

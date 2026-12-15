@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ALLOWED_LABELS = require('../src/shared/utils/captureAllowedLabels.json');
-const KEPT_ATTRS = ['data-test-id', 'data-testid'];
+const KEPT_ATTRS = ['data-test-id', 'data-testid', 'col-id'];
 const MAX_REPORTED = 50;
 const SCANNED = /\.(json|html?|txt|md)$/i;
 
