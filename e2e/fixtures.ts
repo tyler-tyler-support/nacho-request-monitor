@@ -10,7 +10,9 @@ const DAY = 86_400_000;
  * Known, tracked console noise that must not fail a test. Add an entry only with an open issue number
  * and remove it when that issue is fixed.
  */
-const KNOWN_NOISE: { issue: number; pattern: RegExp }[] = [];
+const KNOWN_NOISE: { issue: number; pattern: RegExp }[] = [
+  { issue: 109, pattern: /The width\(0\) and height\(0\) of chart should be greater than 0/ },
+];
 const IGNORED_HOSTS = ['status.socrata.com'];
 
 const isExtensionPage = (url: string) => url.startsWith('chrome-extension://');
