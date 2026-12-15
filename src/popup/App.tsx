@@ -4,6 +4,7 @@ import { useLogs, markSeen } from './hooks/useLogs';
 import { RequestsView } from './components/RequestsView';
 import { MonitoringStatus } from './components/MonitoringStatus';
 import { CaptureSettings } from './components/CaptureSettings';
+import { ScraperDiagnostics } from './components/ScraperDiagnostics';
 import { Sidebar } from './components/Sidebar';
 import { useAppDispatch } from './hooks/useRedux';
 import { setCurrentDomain, setLogs } from './store/slices/logsSlice';
@@ -390,6 +391,14 @@ const App: React.FC = () => {
               <div className="mb-8 pt-6 border-t">
                 <h3 className="text-sm font-bold uppercase tracking-wider mb-4">Capture</h3>
                 <CaptureSettings />
+              </div>
+
+              {/* Scraper Diagnostics Section */}
+              <div className="mb-8 pt-6 border-t">
+                <h3 className="text-sm font-bold uppercase tracking-wider mb-4">
+                  Scraper health
+                </h3>
+                <ScraperDiagnostics />
               </div>
 
               {/* Integrations Section */}

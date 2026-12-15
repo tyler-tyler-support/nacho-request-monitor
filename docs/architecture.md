@@ -40,3 +40,8 @@ Copied verbatim into `dist/` by webpack; registered in `src/manifest.json`.
 - `zendesk-scraper.js` — scrapes `socrata.zendesk.com/agent/filters/*` ticket tables, writes `zendeskTicketList`
 - `kb-auto-signin.js` — auto-clicks sign-in on `support.socrata.com` if enabled via `kbAutoLoginEnabled` sync setting
 
+
+### Scraper diagnostics — `src/diagnostics/`
+Unlike the scripts above this one is TypeScript, bundled by webpack to `dist/content-scripts/diagnostics.js` and registered first in `manifest.json` (`document_start`, `all_frames`, same three sites). It buffers `console.error`/`warn` (the scrapers share its isolated world, so their errors are caught), records selector health to `scraperHealth` every 30 s, and answers a `{ type: 'captureDiagnostics' }` message from the popup (`tabs.sendMessage`, no extra permission). A frame replies only if a probe selector matched in it, so Dynamics iframes answer with the right frame.
+
+Logic lives in `src/shared/utils/`: `captureSanitizer.ts` (default-deny: all text masked unless an exact allow-listed label; only `data-test-id`/`data-testid` values kept; ids scrubbed), `captureFormat.ts` (per-scraper `SCRAPER_PROBES` — keep in sync with the selectors the content scripts use — capture builder, 200 KB cap), `scraperHealth.ts`. The popup side is `ScraperDiagnostics.tsx` (Settings → Scraper health, Export diagnostics). The repo is public: never commit a raw capture; see #85 for the scrub check.

@@ -10,28 +10,31 @@ import {
   sanitizeElement,
   scrubToken,
   DEFAULT_MAX_NODES,
-} from "./captureSanitizer";
+} from './captureSanitizer';
 
 export const CAPTURE_VERSION = 1;
 export const DEFAULT_MAX_BYTES = 200_000;
 const MAX_MESSAGE_LENGTH = 200;
 
-export type ScraperId = "dynamics" | "zendesk" | "kb";
+export type ScraperId = 'dynamics' | 'zendesk' | 'kb';
 
 export interface ScraperProbe {
   label: string;
   urlPattern: RegExp;
   /** Containers whose structure is captured (first match of each). */
   roots: string[];
+  /** Any one of these matching counts as a healthy scrape (see scraperHealth). */
+  primary: string[];
   /** Selectors the content script depends on; match counts are reported. */
   selectors: string[];
 }
 
 export const SCRAPER_PROBES: Record<ScraperId, ScraperProbe> = {
   zendesk: {
-    label: "Zendesk ticket scraper",
+    label: 'Zendesk ticket scraper',
     urlPattern: /^https:\/\/socrata\.zendesk\.com\/agent\/filters\//,
     roots: ['tbody[data-test-id="generic-table-body"]'],
+    primary: ['tr[data-test-id="generic-table-row"]'],
     selectors: [
       'tbody[data-test-id="generic-table-body"]',
       'tr[data-test-id="generic-table-row"]',
@@ -43,28 +46,27 @@ export const SCRAPER_PROBES: Record<ScraperId, ScraperProbe> = {
     ],
   },
   dynamics: {
-    label: "Dynamics CRM helper",
+    label: 'Dynamics CRM helper',
     urlPattern: /^https:\/\/tylertech\.crm\.dynamics\.com\//,
-    roots: [".ag-root-wrapper", "section[data-id]"],
+    roots: ['.ag-root-wrapper', 'section[data-id]'],
+    primary: ['.ag-row:not(.ag-header-row)', 'section[data-id]'],
     selectors: [
-      ".ag-root-wrapper",
-      ".ag-row:not(.ag-header-row)",
-      ".ag-cell",
-      "section[data-id]",
-      "h1",
+      '.ag-root-wrapper',
+      '.ag-row:not(.ag-header-row)',
+      '.ag-cell',
+      'section[data-id]',
+      'h1',
       'h2[data-id^="header"]',
-      "button.ms-Link",
+      'button.ms-Link',
     ],
   },
   kb: {
-    label: "KB auto sign-in",
+    label: 'KB auto sign-in',
     urlPattern:
       /^https:\/\/(support\.socrata\.com\/hc\/|socrata\.zendesk\.com\/auth\/v2\/login\/signin)/,
-    roots: ["form"],
-    selectors: [
-      'a.login[data-auth-action="signin"]',
-      "a.switch_link.role.agent",
-    ],
+    roots: ['form'],
+    primary: ['a.login[data-auth-action="signin"]', 'a.switch_link.role.agent'],
+    selectors: ['a.login[data-auth-action="signin"]', 'a.switch_link.role.agent'],
   },
 };
 
@@ -81,10 +83,7 @@ export interface SelectorProbeResult {
   invalid?: boolean;
 }
 
-export function probeSelectors(
-  root: ParentNode,
-  selectors: string[],
-): SelectorProbeResult[] {
+export function probeSelectors(root: ParentNode, selectors: string[]): SelectorProbeResult[] {
   return selectors.map((selector) => {
     try {
       return { selector, matches: root.querySelectorAll(selector).length };
@@ -104,18 +103,15 @@ export function requestShape(url: string, status: number): RequestShape {
   try {
     const u = new URL(url);
     const path = u.pathname
-      .replace(
-        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
-        ":guid",
-      )
-      .replace(/\d{5,}/g, ":n");
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':guid')
+      .replace(/\d{5,}/g, ':n');
     return {
       path,
       queryKeys: Array.from(new Set(u.searchParams.keys())),
       status,
     };
   } catch {
-    return { path: "", queryKeys: [], status };
+    return { path: '', queryKeys: [], status };
   }
 }
 
@@ -149,13 +145,13 @@ function hostOf(url: string): string {
   try {
     return new URL(url).hostname;
   } catch {
-    return "";
+    return '';
   }
 }
 
 function skeletonsFor(doc: Document, roots: string[], maxNodes: number) {
   const report = emptyRedactionReport();
-  const skeletons: DiagnosticsCapture["skeletons"] = [];
+  const skeletons: DiagnosticsCapture['skeletons'] = [];
   for (const selector of roots) {
     const el = doc.querySelector(selector);
     if (!el) continue;
@@ -183,18 +179,33 @@ export function buildCapture(input: BuildCaptureInput): DiagnosticsCapture {
 
   let maxNodes = DEFAULT_MAX_NODES;
   for (;;) {
-    const { skeletons, report } = skeletonsFor(
-      input.doc,
-      probe.roots,
-      maxNodes,
-    );
+    const { skeletons, report } = skeletonsFor(input.doc, probe.roots, maxNodes);
     const capture: DiagnosticsCapture = {
       ...base,
       skeletons,
       redaction: report,
     };
-    if (JSON.stringify(capture).length <= maxBytes || maxNodes <= 4)
-      return capture;
+    if (JSON.stringify(capture).length <= maxBytes || maxNodes <= 4) return capture;
     maxNodes = Math.floor(maxNodes / 2);
   }
+}
+
+export interface DiagnosticsExport {
+  formatVersion: number;
+  capture: Omit<DiagnosticsCapture, 'redaction'>;
+  redactionReport: RedactionReport;
+}
+
+/** The shareable file: the capture plus a separate report of what was removed. */
+export function buildDiagnosticsExport(capture: DiagnosticsCapture): DiagnosticsExport {
+  const { redaction, ...rest } = capture;
+  return { formatVersion: CAPTURE_VERSION, capture: rest, redactionReport: redaction };
+}
+
+export function diagnosticsFilename(capture: DiagnosticsCapture): string {
+  const stamp = capture.generatedAt
+    .replace(/\.\d+Z$/, '')
+    .replace(/[-:]/g, '')
+    .replace('T', '-');
+  return `nacho-diagnostics-${capture.scraper}-${stamp}.json`;
 }
