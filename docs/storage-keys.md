@@ -7,6 +7,7 @@
 - `socrataCaseList` — cases fetched from the Socrata SODA API
 - `casesSortBy` — Cases tab group-by preference
 - `lastSeenSession`, `lastSeenCsrf` — cookie footer's last-copied values
+- `bridgeToToolbox` — set `false` to stop pushing the Socrata login to the local Toolbox portal (default on, no UI; see `ToolboxBridge.ts`)
 
 **`chrome.storage.sync`**
 - `retentionDays` (default 7), `denylist` (array of lower-case hostnames; both edited in Settings → Capture)
