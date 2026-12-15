@@ -9,8 +9,10 @@ export default class OneLineReporter implements Reporter {
   private start = Date.now();
 
   onTestEnd(test: TestCase, result: TestResult) {
-    if (result.status === 'passed') this.passed++;
-    else if (result.status === 'skipped') this.skipped++;
+    // outcome() honours test.fail(): an expected failure is a pass, an unexpected pass is a failure.
+    const outcome = test.outcome();
+    if (outcome === 'expected') this.passed++;
+    else if (outcome === 'skipped') this.skipped++;
     else {
       const trace = result.attachments.find((a) => a.name === 'trace')?.path;
       const message = stripVTControlCharacters(result.error?.message ?? result.status);

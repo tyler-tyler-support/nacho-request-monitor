@@ -1,0 +1,784 @@
+{
+ "source": "zendesk diagnostics capture 2026-12-15, trimmed, classes dropped",
+ "body": {
+  "tag": "tbody",
+  "attrs": {
+   "data-test-id": "generic-table-body"
+  },
+  "children": [
+   {
+    "tag": "tr",
+    "attrs": {
+     "data-test-id": "generic-table-rows-group-by"
+    },
+    "children": [
+     {
+      "tag": "td",
+      "text": "xxxxxxxxx",
+      "children": [
+       {
+        "tag": "span",
+        "text": "xxxxxxxxx xxxxxx"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "tr",
+    "attrs": {
+     "data-test-id": "generic-table-row"
+    },
+    "children": [
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-selectable"
+      },
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "input",
+          "attrs": {
+           "aria-label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xxxxxxxxxxxx"
+          }
+         },
+         {
+          "tag": "label",
+          "attrs": {
+           "data-test-id": "generic-table-cells-selectable-label"
+          },
+          "text": "xxxxxx xxxxxx xxxxxxx xxxxxxxx xxxxxxxxxx xx xxxxxxxxxxx xxxxxxxxxx xxxxxxx xxxxxxx",
+          "children": [
+           {
+            "tag": "svg",
+            "children": [
+             {
+              "tag": "path"
+             }
+            ]
+           },
+           {
+            "tag": "svg",
+            "children": [
+             {
+              "tag": "path"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "span",
+          "children": [
+           {
+            "tag": "span",
+            "text": "xx xxxxxx xxxxxxxxxxxx"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "span",
+          "text": "xx xxxxx xxxxxxx xxxx xxxxxx"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "span",
+        "children": [
+         {
+          "tag": "span",
+          "text": "xxxxxx xxxxx"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-status"
+      },
+      "children": [
+       {
+        "tag": "span",
+        "attrs": {
+         "aria-label": "xxxxxxx"
+        },
+        "children": [
+         {
+          "tag": "div",
+          "children": [
+           {
+            "tag": "div",
+            "attrs": {
+             "data-test-id": "status-badge-pending"
+            },
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-subject"
+      },
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "div",
+          "children": [
+           {
+            "tag": "a",
+            "text": "xxxxxxxx xxxxxxxxxx xx xxxxxxxxxxx xxxxxxxxxx xxxxxxx xxxxxxx"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-empty-cell"
+      }
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-assignee"
+      },
+      "text": "xxxxxxxxx xxxxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "aria-label": "xxxx"
+      },
+      "text": "xxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "aria-label": ""
+      }
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-date"
+      },
+      "children": [
+       {
+        "tag": "time",
+        "text": "xxxxxx xxxxxx xxx"
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-date"
+      },
+      "children": [
+       {
+        "tag": "time",
+        "text": "xxxxxx xxxxxx xxx"
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-custom-field-{n}"
+      }
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-overflow-menu-cell"
+      },
+      "children": [
+       {
+        "tag": "button",
+        "attrs": {
+         "data-test-id": "generic-table-cells-overflow-menu-overflow-button"
+        },
+        "children": [
+         {
+          "tag": "svg",
+          "children": [
+           {
+            "tag": "path"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "input"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "tr",
+    "attrs": {
+     "data-test-id": "generic-table-rows-group-by"
+    },
+    "children": [
+     {
+      "tag": "td",
+      "text": "xxxxxxxxx",
+      "children": [
+       {
+        "tag": "span",
+        "text": "xxxxx xxxxxxxx"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "tr",
+    "attrs": {
+     "data-test-id": "generic-table-row"
+    },
+    "children": [
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-selectable"
+      },
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "input",
+          "attrs": {
+           "aria-label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xxxxxxxxxxxx"
+          }
+         },
+         {
+          "tag": "label",
+          "attrs": {
+           "data-test-id": "generic-table-cells-selectable-label"
+          },
+          "text": "xxxxxx xxxxxx xxxxxxx xxxxx xxxx xxxx xxxxxx xxxxxx xxxxxxx",
+          "children": [
+           {
+            "tag": "svg",
+            "children": [
+             {
+              "tag": "path"
+             }
+            ]
+           },
+           {
+            "tag": "svg",
+            "children": [
+             {
+              "tag": "path"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "span",
+          "children": [
+           {
+            "tag": "span",
+            "text": "xx xxxxxx xxxxxxxxxxxx"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "span",
+          "text": "xx xxxxx xxxxxxx xxxx xxxxxx"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "span",
+        "children": [
+         {
+          "tag": "span",
+          "text": "xxxxxx xxxxx"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-status"
+      },
+      "children": [
+       {
+        "tag": "span",
+        "attrs": {
+         "aria-label": "xxxx"
+        },
+        "children": [
+         {
+          "tag": "div",
+          "children": [
+           {
+            "tag": "div",
+            "attrs": {
+             "data-test-id": "status-badge-open"
+            },
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-subject"
+      },
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "div",
+          "children": [
+           {
+            "tag": "a",
+            "text": "xxxxx xxxx xxxx xxxxxx xxxxxx xxxxxxx"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-empty-cell"
+      }
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-assignee"
+      },
+      "text": "xxxxx xxxxxxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "aria-label": "xxxxx xxxx xxxx"
+      },
+      "text": "xxxxx xxxx xxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "aria-label": ""
+      }
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-date"
+      },
+      "children": [
+       {
+        "tag": "time",
+        "text": "xxxxxx xxxxxx xxx"
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-date"
+      },
+      "children": [
+       {
+        "tag": "time",
+        "text": "xxxxxxxx xxxxxx xxx"
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-custom-field-{n}"
+      }
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-overflow-menu-cell"
+      },
+      "children": [
+       {
+        "tag": "button",
+        "attrs": {
+         "data-test-id": "generic-table-cells-overflow-menu-overflow-button"
+        },
+        "children": [
+         {
+          "tag": "svg",
+          "children": [
+           {
+            "tag": "path"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "input"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "tr",
+    "attrs": {
+     "data-test-id": "generic-table-row"
+    },
+    "children": [
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-selectable"
+      },
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "input",
+          "attrs": {
+           "aria-label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xxxxxxxxxxxx"
+          }
+         },
+         {
+          "tag": "label",
+          "attrs": {
+           "data-test-id": "generic-table-cells-selectable-label"
+          },
+          "text": "xxxxxx xxxxxx xxxxxxx xxx xx xxxxx xxxxxx xxx xxxxxx xxxx xxxxxx xxxxxxxxxxxx xxxxx",
+          "children": [
+           {
+            "tag": "svg",
+            "children": [
+             {
+              "tag": "path"
+             }
+            ]
+           },
+           {
+            "tag": "svg",
+            "children": [
+             {
+              "tag": "path"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "span",
+          "children": [
+           {
+            "tag": "span",
+            "text": "xx xxxxxx xxxxxxxxxxxx"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "span",
+          "text": "xx xxxxx xxxxxxx xxxx xxxxxx"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "children": [
+       {
+        "tag": "span",
+        "children": [
+         {
+          "tag": "span",
+          "text": "xxxxxx xxxxx"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-status"
+      },
+      "children": [
+       {
+        "tag": "span",
+        "attrs": {
+         "aria-label": "xxxxxxx"
+        },
+        "children": [
+         {
+          "tag": "div",
+          "children": [
+           {
+            "tag": "div",
+            "attrs": {
+             "data-test-id": "status-badge-pending"
+            },
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-subject"
+      },
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "div",
+          "children": [
+           {
+            "tag": "a",
+            "text": "xxx xx xxxxx xxxxxx xxx xxxxxx xxxx xxxxxx xxxxxxxxxxxx xxxxx"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-sla"
+      },
+      "children": [
+       {
+        "tag": "div",
+        "children": [
+         {
+          "tag": "time",
+          "children": [
+           {
+            "tag": "span",
+            "children": [
+             {
+              "tag": "span",
+              "text": "xxx xxxxxx"
+             }
+            ]
+           },
+           {
+            "tag": "svg",
+            "children": [
+             {
+              "tag": "path"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-assignee"
+      },
+      "text": "xxxxx xxxxxxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "aria-label": "xx xxxxxx"
+      },
+      "text": "xx xxxxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "aria-label": "xxxxx xxxxxxxxxxxx"
+      },
+      "text": "xxxxx xxxxxxxxxxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-date"
+      },
+      "children": [
+       {
+        "tag": "time",
+        "text": "xxxxxx xxxxxx xxx"
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-date"
+      },
+      "children": [
+       {
+        "tag": "time",
+        "text": "xxx xx"
+       }
+      ]
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "ticket-table-cells-custom-field-{n}",
+       "aria-label": "xxxxxxxxx xxxxx"
+      },
+      "text": "xxxxxxxxx xxxxx"
+     },
+     {
+      "tag": "td",
+      "attrs": {
+       "data-test-id": "generic-table-cells-overflow-menu-cell"
+      },
+      "children": [
+       {
+        "tag": "button",
+        "attrs": {
+         "data-test-id": "generic-table-cells-overflow-menu-overflow-button"
+        },
+        "children": [
+         {
+          "tag": "svg",
+          "children": [
+           {
+            "tag": "path"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "input"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
