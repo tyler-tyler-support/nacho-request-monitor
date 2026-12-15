@@ -6,7 +6,7 @@ import path from 'path';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { expect, test } from './fixtures';
-import { NAV_TABS, clickButton, clickTab, horizontalOverflow, undefinedForgeElements } from './helpers';
+import { NAV_TABS, clickButton, clickTab, horizontalOverflow, layoutViolations, undefinedForgeElements } from './helpers';
 
 test.describe('extension service worker', () => {
   test('registers the purge alarm and default settings', async ({ worker }) => {
@@ -305,4 +305,20 @@ test.describe('full-tab layout (1400px)', () => {
       expect(await horizontalOverflow(page), name).toEqual([]);
     }
   });
+});
+
+test.describe('layout sweep (#83)', () => {
+  for (const width of [800, 1400]) {
+    for (const view of [...NAV_TABS, 'Settings', 'Roadmap']) {
+      test(`${view} at ${width}px has no layout violations`, async ({ openPopup }) => {
+        const page = await openPopup(width);
+        if (view === 'Settings' || view === 'Roadmap') await clickButton(page, view);
+        else await clickTab(page, view);
+        await page.evaluate(() => document.querySelectorAll('button[aria-expanded="false"]').forEach((b) => (b as HTMLElement).click()));
+        await page.waitForTimeout(500);
+        expect(await layoutViolations(page)).toEqual([]);
+        expect(await undefinedForgeElements(page)).toEqual([]);
+      });
+    }
+  }
 });

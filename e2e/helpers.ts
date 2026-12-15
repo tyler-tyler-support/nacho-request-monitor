@@ -37,3 +37,33 @@ export const clickButton = (page: Page, label: string) =>
     );
     btn!.click();
   }, label);
+
+/**
+ * Layout invariants as text, one line per violation ("tag.class: reason"). Walks open shadow roots.
+ * Flags: elements past the viewport's right edge, scrollable horizontal overflow, and visible text in a zero-size box.
+ */
+export const layoutViolations = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const vw = document.documentElement.clientWidth;
+    const name = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/)[0] : ''}`;
+    const walk = (root: Document | ShadowRoot | Element) => {
+      root.querySelectorAll('*').forEach((el) => {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]')) return;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > vw + 1 && !el.closest('[style*="position: fixed"]') && cs.position !== 'fixed' && cs.position !== 'absolute') {
+          out.push(`${name(el)}: extends ${Math.round(r.right - vw)}px past viewport (${vw}px)`);
+        }
+        if (/(auto|scroll)/.test(cs.overflowX) && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) {
+          out.push(`${name(el)}: scrolls horizontally ${el.scrollWidth}>${el.clientWidth}`);
+        }
+        if (['option', 'optgroup', 'style', 'script', 'title', 'template'].includes(el.tagName.toLowerCase())) return;
+        const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim());
+        if (ownText && (r.width === 0 || r.height === 0) && cs.position !== 'absolute') out.push(`${name(el)}: has text but zero size`);
+      });
+    };
+    walk(document);
+    return [...new Set(out)];
+  });
