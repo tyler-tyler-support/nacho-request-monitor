@@ -66,13 +66,12 @@ test.describe('Zendesk scraper against a captured filter view', () => {
     await p.close();
   });
 
-  // The captured view has no `generic-table-cells-id` cell, so the scraper skips every row and writes nothing.
-  // This is a real finding for #27: remove `test.fail` when the scraper stops depending on that column.
-  test.fail('writes zendeskTicketList for the view exactly as captured (no ID column)', async ({ extContext, worker }) => {
+  // The captured view has no `generic-table-cells-id` cell: the id comes from the subject link (#95).
+  test('writes zendeskTicketList for the view exactly as captured (no ID column)', async ({ extContext, worker }) => {
     const p = await replay(extContext, page(fill(loadSkeleton('zendesk-filter.skeleton.json'), { idColumn: false })));
     await p.waitForTimeout(2500);
     const list = await worker.evaluate(async () => (await chrome.storage.local.get('zendeskTicketList')).zendeskTicketList);
-    expect(list ?? []).toHaveLength(3);
+    expect((list ?? []).map((t: { ticketId: string }) => t.ticketId)).toEqual(['1001', '1002', '1003']);
     await p.close();
   });
 
@@ -80,14 +79,13 @@ test.describe('Zendesk scraper against a captured filter view', () => {
     const present = new Set(findAll(loadSkeleton('zendesk-filter.skeleton.json'), (n) => !!testId(n)).map(testId));
     const needed = [
       'generic-table-row',
-      'generic-table-cells-id',
       'ticket-table-cells-subject',
       'ticket-table-cells-status',
       'generic-table-cells-date',
       'ticket-table-cells-assignee',
     ];
     // Known gaps, each tied to an issue. A gap that closes must be removed from here (the second assertion).
-    const KNOWN_MISSING: Record<string, string> = { 'generic-table-cells-id': '#27' };
+    const KNOWN_MISSING: Record<string, string> = {};
     const missing = needed.filter((id) => !present.has(id));
     expect(
       missing.filter((id) => !(id in KNOWN_MISSING)),

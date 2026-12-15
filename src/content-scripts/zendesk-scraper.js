@@ -53,9 +53,10 @@
           return;
         }
 
-        // Extract ticket ID from the ID cell
+        // Extract ticket ID from the ID cell; views without an ID column fall back to the subject link (tickets/<id>)
         const idCell = row.querySelector('td[data-test-id="generic-table-cells-id"]');
-        const ticketId = idCell?.textContent?.trim().replace('#', '');
+        const linkHref = row.querySelector('td[data-test-id="ticket-table-cells-subject"] a')?.getAttribute('href');
+        const ticketId = idCell?.textContent?.trim().replace('#', '') || linkHref?.match(/tickets\/(\d+)/)?.[1];
 
         console.log(`[Zendesk Scraper] Row ${index}: ticketId = ${ticketId}`);
 
